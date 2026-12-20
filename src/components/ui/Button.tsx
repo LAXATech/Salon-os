@@ -1,0 +1,74 @@
+import { ActivityIndicator, Pressable, Text } from "react-native";
+import { useTheme } from "@/theme/useTheme";
+
+type Variant = "primary" | "secondary" | "outline" | "danger" | "ghost";
+
+interface ButtonProps {
+  title: string;
+  onPress: () => void;
+  variant?: Variant;
+  loading?: boolean;
+  disabled?: boolean;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+  accessibilityLabel?: string;
+}
+
+export function Button({
+  title,
+  onPress,
+  variant = "primary",
+  loading = false,
+  disabled = false,
+  size = "md",
+  className = "",
+  accessibilityLabel,
+}: ButtonProps) {
+  const p = useTheme();
+  const isDisabled = disabled || loading;
+
+  const bg =
+    variant === "primary"
+      ? p.accent
+      : variant === "secondary"
+        ? p.surfaceAlt
+        : variant === "danger"
+          ? p.danger
+          : "transparent";
+
+  const borderColor = variant === "outline" ? p.border : "transparent";
+
+  const textColor =
+    variant === "primary" || variant === "danger"
+      ? "#FFFFFF"
+      : variant === "ghost"
+        ? p.accent
+        : p.ink;
+
+  const pad = size === "sm" ? "px-3 py-2 min-h-10" : size === "lg" ? "px-5 py-4 min-h-14" : "px-4 py-3 min-h-12";
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      style={{
+        backgroundColor: bg,
+        borderColor,
+        borderWidth: variant === "outline" ? 1 : 0,
+        opacity: isDisabled ? 0.55 : 1,
+      }}
+      className={`flex-row items-center justify-center rounded-xl active:opacity-85 ${pad} ${className}`}
+    >
+      {loading ? (
+        <ActivityIndicator color={textColor} size="small" />
+      ) : (
+        <Text style={{ color: textColor }} className="text-center text-sm font-semibold">
+          {title}
+        </Text>
+      )}
+    </Pressable>
+  );
+}

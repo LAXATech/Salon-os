@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "Premium Salon OS",
+    "slug": "premium-salon-os",
+    "scheme": "premiumsalonos",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "com.premiumsalonos.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#5242C4"
+      },
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "ios": {
+      "bundleIdentifier": "com.premiumsalonos.app",
+      "supportsTablet": true
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 1242,
+          "resizeMode": "contain",
+          "backgroundColor": "#F7F7FB"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Premium Salon OS to use your location so staff can check in and out with GPS attendance."
+        }
+      ]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}

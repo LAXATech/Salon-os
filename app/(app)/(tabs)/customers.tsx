@@ -1,0 +1,490 @@
+import { useState } from "react";
+import { Href, router } from "expo-router";
+import { Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabase";
+import { customerSchema } from "@/lib/validation";
+import { useAppStore } from "@/stores/app";
+import { useLocalCatalogStore } from "@/stores/localCatalog";
+import { useTheme } from "@/theme/useTheme";
+import { formatCurrency, formatShortDate } from "@/lib/math";
+import { Bill, Customer, CustomerCategory } from "@/types/database";
+import { ScreenShell } from "@/components/ui/ScreenShell";
+import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Badge } from "@/components/ui/Badge";
+import { AvatarBadge } from "@/components/ui/AvatarBadge";
+import { Icon } from "@/components/ui/Icon";
+import { ModalSheet } from "@/components/ui/ModalSheet";
+import { SkeletonCard } from "@/components/ui/SkeletonCard";
+import { EmptyState } from "@/components/ui/EmptyState";
+
+export default function CustomersScreen() {
+  const activeSalon = useAppStore((s) => s.activeSalon);
+  const showToast = useAppStore((s) => s.showToast);
+  const localCustomers = useLocalCatalogStore((s) => s.customers);
+  const localBills = useLocalCatalogStore((s) => s.bills);
+  const addLocalCustomer = useLocalCatalogStore((s) => s.addCustomer);
+  const updateLocalCustomer = useLocalCatalogStore((s) => s.updateCustomer);
+  const p = useTheme();
+  const qc = useQueryClient();
+  const isLocal = !activeSalon;
+  const currency = activeSalon?.currency ?? "INR";
+
+  const [search, setSearch] = useState("");
+  const [selectedCatId, setSelectedCatId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Customer | null>(null);
+  const [detailCustomer, setDetailCustomer] = useState<Customer | null>(null);
+
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [address, setAddress] = useState("");
+  const [dob, setDob] = useState("");
+  const [notes, setNotes] = useState("");
+  const [consent, setConsent] = useState(true);
+  const [optedOut, setOptedOut] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ["customer_categories", activeSalon?.id],
+    enabled: Boolean(activeSalon?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("customer_categories")
+        .select("*")
+        .eq("salon_id", activeSalon!.id)
+        .order("name");
+      if (error) throw error;
+      return data as CustomerCategory[];
+    },
+  });
+
+  const { data: categoryMembers = [] } = useQuery({
+    queryKey: ["customer_category_members", activeSalon?.id],
+    enabled: Boolean(activeSalon?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("customer_category_members")
+        .select("category_id, customer_id")
+        .eq("salon_id", activeSalon!.id);
+      if (error) throw error;
+      return data as Array<{ category_id: string; customer_id: string }>;
+    },
+  });
+
+  const { data: remoteCustomers = [], isLoading: remoteLoading } = useQuery({
+    queryKey: ["customers", activeSalon?.id],
+    enabled: Boolean(activeSalon?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("customers")
+        .select("*")
+        .eq("salon_id", activeSalon!.id)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as Customer[];
+    },
+  });
+
+  const { data: remoteCustomerBills = [] } = useQuery({
+    queryKey: ["customer_bills", detailCustomer?.id],
+    enabled: Boolean(activeSalon?.id && detailCustomer?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("bills")
+        .select("*")
+        .eq("customer_id", detailCustomer!.id)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) throw error;
+      return data as Bill[];
+    },
+  });
+
+  const customers = isLocal ? localCustomers : remoteCustomers;
+  const isLoading = isLocal ? false : remoteLoading;
+  const customerBills = isLocal
+    ? localBills.filter((b) => b.customer_id === detailCustomer?.id)
+    : remoteCustomerBills;
+
+  function openNew() {
+    setEditing(null);
+    setFullName("");
+    setPhone("");
+    setEmail("");
+    setAddress("");
+    setDob("");
+    setNotes("");
+    setConsent(true);
+    setOptedOut(false);
+    setFormOpen(true);
+  }
+
+  function openEdit(c: Customer) {
+    setEditing(c);
+    setFullName(c.full_name);
+    setPhone(c.phone);
+    setEmail(c.email);
+    setAddress(c.address);
+    setDob(c.date_of_birth ?? "");
+    setNotes(c.notes);
+    setConsent(c.marketing_consent);
+    setOptedOut(c.opted_out);
+    setDetailCustomer(null);
+    setFormOpen(true);
+  }
+
+  async function saveCustomer() {
+    const parsed = customerSchema.safeParse({
+      full_name: fullName,
+      phone,
+      email,
+      address,
+      date_of_birth: dob || undefined,
+      notes,
+      marketing_consent: consent,
+    });
+    if (!parsed.success) {
+      showToast("error", parsed.error.issues[0]?.message ?? "Invalid customer data");
+      return;
+    }
+    if (isLocal) {
+      const localPayload = {
+        ...parsed.data,
+        date_of_birth: parsed.data.date_of_birth || null,
+        opted_out: optedOut,
+      };
+      if (editing) {
+        updateLocalCustomer(editing.id, localPayload);
+      } else {
+        addLocalCustomer(localPayload);
+      }
+      setFormOpen(false);
+      showToast("success", editing ? "Customer updated" : "Customer added");
+      return;
+    }
+    setSaving(true);
+    const payload = {
+      ...parsed.data,
+      date_of_birth: parsed.data.date_of_birth || null,
+      opted_out: optedOut,
+      salon_id: activeSalon.id,
+    };
+    const { error } = editing
+      ? await supabase.from("customers").update(payload).eq("id", editing.id)
+      : await supabase.from("customers").insert(payload);
+    setSaving(false);
+    if (error) {
+      showToast("error", error.message);
+      return;
+    }
+    setFormOpen(false);
+    showToast("success", editing ? "Customer updated" : "Customer added");
+    await qc.invalidateQueries({ queryKey: ["customers", activeSalon.id] });
+  }
+
+  const getCustomerCats = (customerId: string) => {
+    const catIds = categoryMembers.filter((m) => m.customer_id === customerId).map((m) => m.category_id);
+    return categories.filter((c) => catIds.includes(c.id));
+  };
+
+  const filtered = customers.filter((c) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch = !q || c.full_name.toLowerCase().includes(q) || c.phone.includes(search.trim());
+    const matchesCat =
+      !selectedCatId || categoryMembers.some((m) => m.category_id === selectedCatId && m.customer_id === c.id);
+    return matchesSearch && matchesCat;
+  });
+
+  return (
+    <ScreenShell
+      title="Customers"
+      subtitle={`${customers.length} total customers`}
+      rightSlot={
+        <Pressable
+          onPress={openNew}
+          style={{ backgroundColor: p.accentSoft }}
+          className="h-9 w-9 items-center justify-center rounded-xl"
+        >
+          <Icon name="plus" size={16} color={p.accent} />
+        </Pressable>
+      }
+    >
+      <View className="gap-3.5">
+        <Input
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search name or phone..."
+          leftIcon="search"
+        />
+
+        {/* Browse by service / auto-categories */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View className="flex-row gap-2">
+            <Pressable
+              onPress={() => setSelectedCatId(null)}
+              style={{
+                backgroundColor: selectedCatId === null ? p.accent : p.surface,
+                borderColor: selectedCatId === null ? p.accent : p.border,
+              }}
+              className="rounded-full border px-3.5 py-1.5"
+            >
+              <Text style={{ color: selectedCatId === null ? "#fff" : p.ink }} className="text-xs font-semibold">
+                All customers
+              </Text>
+            </Pressable>
+            {categories.map((cat) => {
+              const active = selectedCatId === cat.id;
+              return (
+                <Pressable
+                  key={cat.id}
+                  onPress={() => setSelectedCatId(active ? null : cat.id)}
+                  style={{
+                    backgroundColor: active ? p.accent : p.surface,
+                    borderColor: active ? p.accent : p.border,
+                  }}
+                  className="rounded-full border px-3.5 py-1.5"
+                >
+                  <Text style={{ color: active ? "#fff" : p.ink }} className="text-xs font-semibold">
+                    {cat.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </ScrollView>
+
+        <View className="flex-row items-center justify-between px-0.5">
+          <Text style={{ color: p.ink }} className="text-sm font-bold">
+            Customer list ({filtered.length})
+          </Text>
+        </View>
+
+        {isLoading ? (
+          <View className="gap-2.5">
+            <SkeletonCard lines={1} />
+            <SkeletonCard lines={1} />
+            <SkeletonCard lines={1} />
+          </View>
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            title="No customers found"
+            subtitle="Add your first customer or adjust the category filter."
+            actionLabel="Add customer"
+            onAction={openNew}
+          />
+        ) : (
+          <View className="gap-2.5">
+            {filtered.map((c) => {
+              const cats = getCustomerCats(c.id);
+              const badgeCat = cats[0];
+              return (
+                <Pressable
+                  key={c.id}
+                  onPress={() => setDetailCustomer(c)}
+                  className="active:opacity-85"
+                >
+                  <Card className="p-3.5">
+                    <View className="flex-row items-center justify-between gap-2">
+                      <View className="flex-1 flex-row items-center gap-3">
+                        <AvatarBadge name={c.full_name} size="md" tone="accent" />
+                        <View className="flex-1">
+                          <Text style={{ color: p.ink }} className="text-sm font-bold" numberOfLines={1}>
+                            {c.full_name}
+                          </Text>
+                          <Text style={{ color: p.muted }} className="mt-0.5 text-[11px]">
+                            Last visit: {formatShortDate(c.last_visit_at)} · {c.total_visits} visits
+                          </Text>
+                        </View>
+                      </View>
+                      <View className="shrink-0 items-end gap-1">
+                        <Text style={{ color: p.ink }} className="text-sm font-bold">
+                          {formatCurrency(c.total_spent, currency)}
+                        </Text>
+                        {badgeCat ? (
+                          <Badge
+                            label={badgeCat.name}
+                            tone={badgeCat.slug === "inactive" ? "warning" : badgeCat.slug === "regular" ? "success" : "accent"}
+                          />
+                        ) : (
+                          <Badge label="New" tone="neutral" />
+                        )}
+                      </View>
+                    </View>
+                  </Card>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>
+
+      {/* Screen 21: Customer Categories & Add/Edit Form */}
+      <ModalSheet
+        visible={formOpen}
+        title={editing ? "Edit customer" : "Add customer"}
+        onClose={() => setFormOpen(false)}
+      >
+        <View className="gap-3 pb-4">
+          {categories.length > 0 && (
+            <View className="gap-1.5">
+              <Text style={{ color: p.muted }} className="text-[11px] font-bold uppercase tracking-wider">
+                Auto-assigned categories
+              </Text>
+              <View className="flex-row flex-wrap gap-1.5">
+                {categories.map((cat) => (
+                  <Badge key={cat.id} label={cat.name} tone="neutral" />
+                ))}
+              </View>
+            </View>
+          )}
+          <Input label="Customer name" required value={fullName} onChangeText={setFullName} placeholder="e.g. Ananya Raj" />
+          <Input label="Phone number" required value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+91 98765 43210" />
+          <Input label="Email (optional)" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+          <Input label="Address" value={address} onChangeText={setAddress} placeholder="Street, City" />
+          <Input label="Date of birth (YYYY-MM-DD)" value={dob} onChangeText={setDob} placeholder="1995-08-15" />
+          <Input label="Customer notes" value={notes} onChangeText={setNotes} multiline placeholder="Preferences, allergies, notes..." />
+
+          <View className="flex-row items-center justify-between gap-3 py-1">
+            <Text style={{ color: p.ink }} className="flex-1 text-sm font-medium">
+              WhatsApp marketing consent
+            </Text>
+            <Switch value={consent} onValueChange={setConsent} trackColor={{ true: p.accent }} />
+          </View>
+
+          {editing && (
+            <View className="flex-row items-center justify-between gap-3 py-1">
+              <Text style={{ color: p.danger }} className="flex-1 text-sm font-medium">
+                Opted out of promotions
+              </Text>
+              <Switch value={optedOut} onValueChange={setOptedOut} trackColor={{ true: p.danger }} />
+            </View>
+          )}
+
+          <Button title="Save customer" onPress={() => void saveCustomer()} loading={saving} />
+        </View>
+      </ModalSheet>
+
+      {/* Customer Profile Modal */}
+      <ModalSheet
+        visible={Boolean(detailCustomer)}
+        title="Customer profile"
+        onClose={() => setDetailCustomer(null)}
+      >
+        {detailCustomer && (
+          <View className="gap-4 pb-4">
+            <View className="flex-row items-center gap-3">
+              <AvatarBadge name={detailCustomer.full_name} size="lg" tone="accent" />
+              <View className="flex-1">
+                <Text style={{ color: p.ink }} className="text-lg font-bold">
+                  {detailCustomer.full_name}
+                </Text>
+                <Text style={{ color: p.muted }} className="text-xs">
+                  {detailCustomer.phone}
+                </Text>
+                <View className="mt-1.5 flex-row flex-wrap gap-1.5">
+                  {getCustomerCats(detailCustomer.id).map((cat) => (
+                    <Badge key={cat.id} label={cat.name} tone="warning" />
+                  ))}
+                </View>
+              </View>
+            </View>
+
+            <View className="flex-row gap-2">
+              <Card className="min-w-0 flex-1 p-3">
+                <Text style={{ color: p.muted }} className="text-[11px]">Visits</Text>
+                <Text style={{ color: p.ink }} className="mt-0.5 text-lg font-bold">{detailCustomer.total_visits}</Text>
+              </Card>
+              <Card className="min-w-0 flex-1 p-3">
+                <Text style={{ color: p.muted }} className="text-[11px]">Spent</Text>
+                <Text
+                  style={{ color: p.ink }}
+                  className="mt-0.5 text-lg font-bold"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.55}
+                >
+                  {formatCurrency(detailCustomer.total_spent, currency)}
+                </Text>
+              </Card>
+              <Card className="min-w-0 flex-1 p-3">
+                <Text style={{ color: p.muted }} className="text-[11px]">Last visit</Text>
+                <Text style={{ color: p.ink }} className="mt-0.5 text-xs font-bold" numberOfLines={2}>
+                  {formatShortDate(detailCustomer.last_visit_at)}
+                </Text>
+              </Card>
+            </View>
+
+            <Card className="gap-2">
+              <View className="flex-row items-center justify-between">
+                <Text style={{ color: p.ink }} className="text-sm font-bold">Contact</Text>
+                <Pressable onPress={() => openEdit(detailCustomer)}>
+                  <Text style={{ color: p.accent }} className="text-xs font-semibold">Edit</Text>
+                </Pressable>
+              </View>
+              <View className="flex-row items-center justify-between gap-2">
+                <View className="min-w-0 flex-1 pr-1">
+                  <Text style={{ color: p.muted }} className="text-[11px]">Phone</Text>
+                  <Text style={{ color: p.ink }} className="text-xs font-semibold" numberOfLines={1}>{detailCustomer.phone}</Text>
+                </View>
+                <Pressable
+                  hitSlop={6}
+                  onPress={() => {
+                    const digits = detailCustomer.phone.replace(/[^0-9]/g, "");
+                    void Linking.openURL(`https://wa.me/${digits}`);
+                  }}
+                >
+                  <Text style={{ color: p.accent }} className="text-xs font-semibold">WhatsApp →</Text>
+                </Pressable>
+              </View>
+              {!!detailCustomer.email && (
+                <Text style={{ color: p.muted }} className="text-xs">Email: {detailCustomer.email}</Text>
+              )}
+              {!!detailCustomer.address && (
+                <Text style={{ color: p.muted }} className="text-xs">Address: {detailCustomer.address}</Text>
+              )}
+            </Card>
+
+            <Card className="gap-2.5">
+              <Text style={{ color: p.ink }} className="text-sm font-bold">Visit history</Text>
+              {customerBills.length === 0 ? (
+                <Text style={{ color: p.muted }} className="text-xs">No completed bills yet.</Text>
+              ) : (
+                customerBills.map((b) => (
+                  <Pressable
+                    key={b.id}
+                    onPress={() => {
+                      setDetailCustomer(null);
+                      router.push(`/(app)/invoice/${b.id}` as unknown as Href);
+                    }}
+                    style={{ borderBottomColor: p.border }}
+                    className="flex-row items-center justify-between border-b pb-2 last:border-b-0 last:pb-0"
+                  >
+                    <View>
+                      <Text style={{ color: p.ink }} className="text-xs font-semibold">{b.invoice_number}</Text>
+                      <Text style={{ color: p.muted }} className="text-[11px]">{formatShortDate(b.created_at)}</Text>
+                    </View>
+                    <View className="items-end gap-1">
+                      <Text style={{ color: p.ink }} className="text-xs font-bold">{formatCurrency(b.total_amount, currency)}</Text>
+                      <Badge label={b.payment_status} tone={b.payment_status === "paid" ? "success" : "warning"} />
+                    </View>
+                  </Pressable>
+                ))
+              )}
+            </Card>
+
+            {!!detailCustomer.notes && (
+              <Card>
+                <Text style={{ color: p.ink }} className="text-xs font-bold">Customer notes</Text>
+                <Text style={{ color: p.muted }} className="mt-1 text-xs">{detailCustomer.notes}</Text>
+              </Card>
+            )}
+          </View>
+        )}
+      </ModalSheet>
+    </ScreenShell>
+  );
+}

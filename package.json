@@ -1,0 +1,52 @@
+{
+  "name": "premium-salon-os",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "prestart": "find app src -name '._*' -delete 2>/dev/null || true",
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test src/**/*.test.ts"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~6.1.2",
+    "@hookform/resolvers": "^5.2.2",
+    "@react-native-async-storage/async-storage": "^2.2.0",
+    "@supabase/supabase-js": "^2.89.0",
+    "@tanstack/react-query": "^5.89.0",
+    "expo": "~54.0.0",
+    "expo-constants": "~18.0.0",
+    "expo-file-system": "~19.0.0",
+    "expo-linking": "~8.0.0",
+    "expo-location": "~19.0.0",
+    "expo-print": "~15.0.0",
+    "expo-router": "~6.0.0",
+    "expo-sharing": "~14.0.0",
+    "expo-splash-screen": "~31.0.13",
+    "expo-status-bar": "~3.0.0",
+    "image-size": "^1.2.1",
+    "nativewind": "^4.2.1",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "react-hook-form": "^7.62.0",
+    "react-native": "0.81.5",
+    "react-native-reanimated": "~4.1.1",
+    "react-native-safe-area-context": "~5.6.0",
+    "react-native-screens": "~4.16.0",
+    "react-native-url-polyfill": "^2.0.0",
+    "react-native-web": "^0.21.0",
+    "react-native-worklets": "^0.5.1",
+    "zod": "^4.1.5",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.10",
+    "babel-preset-expo": "~54.0.0",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~5.9.2"
+  }
+}
