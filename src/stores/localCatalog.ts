@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { Bill, Customer, Service, ServiceCategory } from "@/types/database";
 import { ParsedServiceRow } from "@/lib/serviceImport";
 
+// Keep Metro on Zustand's CommonJS entry; its ESM middleware leaves import.meta.env in web dev bundles.
 const zustandMiddleware: typeof import("zustand/middleware") = require("zustand/middleware");
 const { createJSONStorage, persist } = zustandMiddleware;
 
