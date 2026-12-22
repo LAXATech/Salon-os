@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 import { formatCurrency, formatShortDate } from "@/lib/math";
 import { SubscriptionPlan } from "@/types/database";
 import { ScreenShell } from "@/components/ui/ScreenShell";
@@ -145,38 +146,38 @@ export default function SuperAdminScreen() {
         </View>
       ) : (
         <View className="gap-4">
-          <View className="flex-row gap-2.5">
+          <View className="flex-row gap-3">
             <StatCard label="Total salons" value={String(data.total_salons)} hint={formatCurrency(data.platform_revenue)} />
             <StatCard label="Active salons" value={String(data.active_salons)} tone="success" />
           </View>
-          <View className="flex-row gap-2.5">
+          <View className="flex-row gap-3">
             <StatCard label="Active plans" value={String(data.active_subscriptions)} hint={`${trialCount} on basic`} tone="accent" />
             <StatCard label="Suspended" value={String(suspendedCount)} tone={suspendedCount > 0 ? "danger" : "default"} />
           </View>
 
           <Card className="gap-3">
-            <Text style={{ color: p.ink }} className="text-sm font-bold">
+            <Text style={{ color: p.ink }} className="text-sm font-medium">
               Salon management
             </Text>
             {data.salons.map((s) => (
               <View
                 key={s.id}
                 style={{ borderBottomColor: p.border }}
-                className="flex-row items-center justify-between border-b pb-2.5 last:border-b-0 last:pb-0"
+                className="flex-row items-center justify-between border-b pb-3 last:border-b-0 last:pb-0"
               >
                 <View className="flex-1 pr-2">
-                  <Text style={{ color: p.ink }} className="text-sm font-bold">{s.name}</Text>
-                  <Text style={{ color: p.muted }} className="mt-0.5 text-[11px]">
+                  <Text style={{ color: p.ink }} className="text-sm font-medium">{s.name}</Text>
+                  <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs">
                     {s.plan_name ?? "No plan"} · Expires {formatShortDate(s.expires_at)}
                   </Text>
-                  <View className="mt-2 flex-row gap-2">
-                    <Pressable onPress={() => openControls(s)}>
-                      <Text style={{ color: p.accent }} className="text-[11px] font-semibold">
+                  <View className="mt-2 flex-row gap-3">
+                    <Pressable onPress={() => openControls(s)} className="active:opacity-70">
+                      <Text style={{ color: p.accentText }} className="text-xs font-medium">
                         Manage controls
                       </Text>
                     </Pressable>
-                    <Pressable onPress={() => setConfirmToggle(s)}>
-                      <Text style={{ color: s.status === "active" ? p.danger : p.success }} className="text-[11px] font-semibold">
+                    <Pressable onPress={() => setConfirmToggle(s)} className="active:opacity-70">
+                      <Text style={{ color: s.status === "active" ? p.danger : p.success }} className="text-xs font-medium">
                         {s.status === "active" ? "Suspend" : "Activate"}
                       </Text>
                     </Pressable>
@@ -188,10 +189,10 @@ export default function SuperAdminScreen() {
           </Card>
 
           <Card className="gap-2">
-            <Text style={{ color: p.ink }} className="text-sm font-bold">Activity logs</Text>
+            <Text style={{ color: p.ink }} className="text-sm font-medium">Activity logs</Text>
             {data.activity_logs.slice(0, 12).map((log) => (
-              <Text key={log.id} style={{ color: p.muted }} className="text-xs">
-                • {log.salon_name}: {log.action} ({formatShortDate(log.created_at)})
+              <Text key={log.id} style={[tabularStyle, { color: p.secondary }]} className="text-xs">
+                {log.salon_name}: {log.action} ({formatShortDate(log.created_at)})
               </Text>
             ))}
           </Card>
@@ -201,12 +202,12 @@ export default function SuperAdminScreen() {
       {/* Screen 26: Super Admin Controls Modal */}
       <ModalSheet
         visible={Boolean(selectedSalon)}
-        title={`Super Admin controls · ${selectedSalon?.name ?? ""}`}
+        title={`Controls · ${selectedSalon?.name ?? ""}`}
         onClose={() => setSelectedSalon(null)}
       >
         <View className="gap-4 pb-4">
           <View className="gap-2">
-            <Text style={{ color: p.muted }} className="text-[11px] font-bold uppercase tracking-wider">
+            <Text style={{ color: p.secondary }} className="text-xs font-medium">
               Assign subscription plan
             </Text>
             <View className="flex-row gap-2">
@@ -215,9 +216,9 @@ export default function SuperAdminScreen() {
                   key={c}
                   onPress={() => setCycle(c)}
                   style={{ backgroundColor: cycle === c ? p.accent : p.surfaceAlt }}
-                  className="flex-1 rounded-lg py-2"
+                  className="flex-1 rounded-lg py-2 active:opacity-80"
                 >
-                  <Text style={{ color: cycle === c ? "#fff" : p.ink }} className="text-center text-xs font-semibold capitalize">
+                  <Text style={{ color: cycle === c ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
                     {c}
                   </Text>
                 </Pressable>
@@ -231,10 +232,10 @@ export default function SuperAdminScreen() {
                   backgroundColor: planId === pl.id ? p.accentSoft : p.surface,
                   borderColor: planId === pl.id ? p.accent : p.border,
                 }}
-                className="rounded-xl border p-3"
+                className="rounded-xl border p-3 active:opacity-80"
               >
-                <Text style={{ color: p.ink }} className="text-sm font-bold">{pl.name}</Text>
-                <Text style={{ color: p.muted }} className="text-[11px]">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">{pl.name}</Text>
+                <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
                   {formatCurrency(pl.monthly_price)}/mo · {formatCurrency(pl.yearly_price)}/yr · Up to {pl.max_staff} staff
                 </Text>
               </Pressable>
@@ -243,7 +244,7 @@ export default function SuperAdminScreen() {
           </View>
 
           <View style={{ borderTopColor: p.border }} className="gap-2 border-t pt-3">
-            <Text style={{ color: p.muted }} className="text-[11px] font-bold uppercase tracking-wider">
+            <Text style={{ color: p.secondary }} className="text-xs font-medium">
               Feature flags
             </Text>
             {FEATURE_FLAG_KEYS.map((ff) => {
@@ -256,7 +257,7 @@ export default function SuperAdminScreen() {
                     backgroundColor: checked ? p.accentSoft : p.surface,
                     borderColor: checked ? p.accent : p.border,
                   }}
-                  className="flex-row items-center gap-3 rounded-xl border px-3 py-2.5"
+                  className="flex-row items-center gap-3 rounded-lg border px-3 py-3 active:opacity-80"
                 >
                   <View
                     style={{
@@ -265,7 +266,7 @@ export default function SuperAdminScreen() {
                     }}
                     className="h-5 w-5 items-center justify-center rounded-md border"
                   >
-                    {checked && <Icon name="check" size={11} color="#fff" />}
+                    {checked && <Icon name="check" size={12} color="#FFFFFF" />}
                   </View>
                   <Text style={{ color: p.ink }} className="text-sm font-medium">{ff.label}</Text>
                 </Pressable>

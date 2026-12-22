@@ -36,12 +36,23 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Premium Salon OS to scan product barcodes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow Premium Salon OS to use your location so staff can check in and out with GPS attendance."
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

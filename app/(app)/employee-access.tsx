@@ -10,6 +10,7 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 import { AppFeatureKey, Salon, SalonMembership, SalonRole } from "@/types/database";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { Card } from "@/components/ui/Card";
@@ -31,6 +32,7 @@ const FEATURE_ICONS: Record<AppFeatureKey, IconName> = {
   billing: "billing",
   customers: "customers",
   services: "sparkles",
+  inventory: "box",
   staff: "pin",
   marketing: "whatsapp",
   reports: "chart",
@@ -104,7 +106,7 @@ export default function EmployeeAccessPage() {
       allowedFeatures: payload.granted_features,
       accessMode: "employee",
     });
-    showToast("success", `Access unlocked for ${payload.salon.name}`);
+    showToast("success", `Access verified for ${payload.salon.name}`);
     await loadExistingAccess();
   }
 
@@ -132,17 +134,17 @@ export default function EmployeeAccessPage() {
     >
       <View className="gap-4">
         {/* How It Works Guide */}
-        <Card style={{ backgroundColor: p.accentSoft, borderColor: p.border }} className="gap-2.5 p-4">
-          <Text style={{ color: p.accentText }} className="text-[10px] font-bold uppercase tracking-widest">
-            HOW EMPLOYEE ACCESS WORKS
+        <Card style={{ backgroundColor: p.accentSoft, borderColor: p.border }} className="gap-2 p-4">
+          <Text style={{ color: p.accentText }} className="text-xs font-medium">
+            How employee access works
           </Text>
-          <View className="gap-1.5">
+          <View className="gap-1">
             {[
-              "1. Ask your salon owner for your unique code or link.",
-              "2. Paste it below and tap OK · Verify access.",
-              "3. Only the salon tools approved by your owner will open.",
+              "1. Ask your salon owner for your unique code or link",
+              "2. Paste it below and tap Verify code",
+              "3. Only the tools approved by your owner appear",
             ].map((step) => (
-              <Text key={step} style={{ color: p.ink }} className="text-xs font-medium leading-4">
+              <Text key={step} style={{ color: p.ink }} className="text-xs leading-5">
                 {step}
               </Text>
             ))}
@@ -151,7 +153,7 @@ export default function EmployeeAccessPage() {
 
         {/* Code / URL Verification Card */}
         <Card className="gap-3">
-          <Text style={{ color: p.ink }} className="text-base font-bold">
+          <Text style={{ color: p.ink }} className="text-base font-medium">
             Paste your invitation
           </Text>
           <Input
@@ -162,12 +164,12 @@ export default function EmployeeAccessPage() {
             autoCapitalize="characters"
             autoCorrect={false}
           />
-          <View className="flex-row items-center gap-3 py-0.5">
-            <View style={{ backgroundColor: p.border }} className="h-[1px] flex-1" />
-            <Text style={{ color: p.muted }} className="text-[10px] font-bold uppercase tracking-widest">
-              OR
+          <View className="flex-row items-center gap-3 py-1">
+            <View style={{ backgroundColor: p.border }} className="h-px flex-1" />
+            <Text style={{ color: p.muted }} className="text-xs font-medium">
+              or
             </Text>
-            <View style={{ backgroundColor: p.border }} className="h-[1px] flex-1" />
+            <View style={{ backgroundColor: p.border }} className="h-px flex-1" />
           </View>
           <Input
             label="Invitation URL"
@@ -178,7 +180,7 @@ export default function EmployeeAccessPage() {
             autoCorrect={false}
           />
           <Button
-            title="OK · Verify access"
+            title="Verify code"
             onPress={() => void handleVerify()}
             loading={redeeming}
             disabled={!codeInput.trim() && !urlInput.trim()}
@@ -189,15 +191,15 @@ export default function EmployeeAccessPage() {
         {/* Unlocked Workspace Banner */}
         {unlockedResult && (
           <Card style={{ borderColor: p.success }}>
-            <Badge label="Unlocked workspace" tone="success" />
-            <Text style={{ color: p.ink }} className="mt-2 text-lg font-bold">
+            <Badge label="Verified workspace" tone="success" />
+            <Text style={{ color: p.ink }} className="mt-2 text-lg font-medium">
               {unlockedResult.salon.name}
             </Text>
-            <Text style={{ color: p.muted }} className="mt-0.5 text-xs">
+            <Text style={{ color: p.secondary }} className="mt-1 text-xs">
               Allowed features: {unlockedResult.granted_features.join(" · ")}
             </Text>
             <Button
-              title="Enter permitted workspace"
+              title="Open workspace"
               onPress={() =>
                 openWorkspace(
                   unlockedResult.salon,
@@ -211,19 +213,19 @@ export default function EmployeeAccessPage() {
         )}
 
         {/* Assigned Salons */}
-        <View className="gap-2.5">
-          <Text style={{ color: p.ink }} className="px-0.5 text-sm font-bold">
+        <View className="gap-2">
+          <Text style={{ color: p.ink }} className="px-1 text-sm font-medium">
             Your assigned salons
           </Text>
           {busy ? (
             <SkeletonCard lines={2} />
           ) : memberships.length === 0 ? (
             <Card className="p-4">
-              <Text style={{ color: p.ink }} className="text-sm font-semibold">
+              <Text style={{ color: p.ink }} className="text-sm font-medium">
                 Waiting for your first invitation
               </Text>
-              <Text style={{ color: p.muted }} className="mt-1 text-xs leading-4">
-                Once your salon owner sends you a code from Owner access → Give access to, your salon will appear here.
+              <Text style={{ color: p.secondary }} className="mt-1 text-xs leading-5">
+                Once your salon owner shares a code from Owner access, your salon appears here
               </Text>
             </Card>
           ) : (
@@ -233,16 +235,16 @@ export default function EmployeeAccessPage() {
                 <Pressable
                   key={m.salon_id}
                   onPress={() => openWorkspace(m.salons!, m.role, m.granted_features)}
-                  className="active:opacity-85"
+                  className="active:opacity-80"
                 >
-                  <Card className="flex-row items-center justify-between p-3.5">
+                  <Card className="flex-row items-center justify-between p-4">
                     <View className="flex-1 flex-row items-center gap-3 pr-2">
                       <AvatarBadge name={m.salons.name} size="sm" tone="success" />
                       <View className="flex-1">
-                        <Text style={{ color: p.ink }} className="text-sm font-bold" numberOfLines={1}>
+                        <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>
                           {m.salons.name}
                         </Text>
-                        <Text style={{ color: p.muted }} className="mt-0.5 text-[11px]" numberOfLines={1}>
+                        <Text style={{ color: p.muted }} className="mt-1 text-xs" numberOfLines={1}>
                           {m.granted_features && m.granted_features.length > 0
                             ? `Allowed: ${m.granted_features.join(", ")}`
                             : `Role: ${m.role.replace("salon_", "")}`}
@@ -257,20 +259,20 @@ export default function EmployeeAccessPage() {
           )}
         </View>
 
-        {/* Preview of Modules an Owner Can Unlock */}
+        {/* Preview of Modules an Owner Can Enable */}
         <Card className="gap-3">
           <View className="flex-row items-center justify-between">
             <View className="flex-1 pr-2">
-              <Text style={{ color: p.ink }} className="text-sm font-bold">
-                Salon modules available
+              <Text style={{ color: p.ink }} className="text-sm font-medium">
+                Available salon modules
               </Text>
-              <Text style={{ color: p.muted }} className="mt-0.5 text-[11px]">
-                Your owner chooses which of these appear in your workspace.
+              <Text style={{ color: p.muted }} className="mt-1 text-xs">
+                Your owner chooses which tools appear in your workspace
               </Text>
             </View>
             <Badge label={`${SALON_FEATURE_OPTIONS.length} modules`} tone="accent" />
           </View>
-          <View className="flex-row flex-wrap gap-2.5">
+          <View className="flex-row flex-wrap gap-2">
             {SALON_FEATURE_OPTIONS.map((feat) => {
               const isUnlocked = unlockedSet.has(feat.key);
               return (
@@ -291,7 +293,7 @@ export default function EmployeeAccessPage() {
                       <Icon
                         name={FEATURE_ICONS[feat.key]}
                         size={14}
-                        color={isUnlocked ? p.success : p.accent}
+                        color={isUnlocked ? p.success : p.secondary}
                       />
                     </View>
                     <Icon
@@ -300,10 +302,10 @@ export default function EmployeeAccessPage() {
                       color={isUnlocked ? p.success : p.muted}
                     />
                   </View>
-                  <Text style={{ color: p.ink }} className="text-xs font-bold" numberOfLines={1}>
+                  <Text style={{ color: p.ink }} className="text-xs font-medium" numberOfLines={1}>
                     {feat.label}
                   </Text>
-                  <Text style={{ color: p.muted }} className="mt-0.5 text-[10px] leading-3.5" numberOfLines={2}>
+                  <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs leading-4" numberOfLines={2}>
                     {feat.description}
                   </Text>
                 </View>
@@ -315,20 +317,23 @@ export default function EmployeeAccessPage() {
         {/* Quick switch to Owner Access */}
         <Pressable
           onPress={() => router.replace("/(app)/owner-access" as Href)}
-          className="active:opacity-85"
+          className="active:opacity-80"
         >
-          <Card className="flex-row items-center justify-between p-3.5">
+          <Card className="flex-row items-center justify-between p-4">
             <View className="flex-1 pr-2">
-              <Text style={{ color: p.ink }} className="text-sm font-bold">
+              <Text style={{ color: p.ink }} className="text-sm font-medium">
                 Are you a salon owner?
               </Text>
-              <Text style={{ color: p.muted }} className="mt-0.5 text-xs">
-                Set up your salon and generate employee access codes.
+              <Text style={{ color: p.muted }} className="mt-1 text-xs">
+                Set up your salon and generate employee access codes
               </Text>
             </View>
-            <Text style={{ color: p.accent }} className="text-xs font-semibold">
-              Owner access →
-            </Text>
+            <View className="flex-row items-center gap-1">
+              <Text style={{ color: p.accentText }} className="text-xs font-medium">
+                Owner access
+              </Text>
+              <Icon name="chevronRight" size={14} color={p.accentText} />
+            </View>
           </Card>
         </Pressable>
       </View>

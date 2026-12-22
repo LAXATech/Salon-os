@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 import { formatCurrency, formatShortDate } from "@/lib/math";
 import { buildInvoiceHtml, buildWhatsAppBillText } from "@/lib/invoiceHtml";
 import { Bill, BillItem } from "@/types/database";
@@ -35,6 +36,10 @@ export default function InvoiceDetailScreen() {
   const [refundMethod, setRefundMethod] = useState<"cash" | "upi" | "card">("cash");
   const [refundReason, setRefundReason] = useState("");
   const [confirmRefund, setConfirmRefund] = useState(false);
+  const [productReturnOpen, setProductReturnOpen] = useState(false);
+  const [productReturnReason, setProductReturnReason] = useState("");
+  const [productReturnMethod, setProductReturnMethod] = useState<"cash" | "upi" | "card">("cash");
+  const [productReturnQuantities, setProductReturnQuantities] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   const { data: bill, isLoading, refetch } = useQuery({
@@ -136,6 +141,44 @@ export default function InvoiceDetailScreen() {
     await Promise.all([refetch(), qc.invalidateQueries({ queryKey: ["bills", activeSalon?.id] })]);
   }
 
+  async function processProductReturn() {
+    if (!bill) return;
+    const returnItems = items
+      .filter((item) => item.item_type === "product" && item.product_id)
+      .map((item) => ({
+        bill_item_id: item.id,
+        quantity: Number(productReturnQuantities[item.id] ?? 0),
+      }))
+      .filter((item) => item.quantity > 0);
+    if (!returnItems.length || productReturnReason.trim().length < 2) {
+      showToast("error", "Select product quantities and enter a return reason.");
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.rpc("create_product_sales_return", {
+      p_bill_id: bill.id,
+      p_items: returnItems,
+      p_method: productReturnMethod,
+      p_reason: productReturnReason.trim(),
+    });
+    setBusy(false);
+    if (error) {
+      showToast("error", error.message);
+      return;
+    }
+    setProductReturnOpen(false);
+    setProductReturnQuantities({});
+    setProductReturnReason("");
+    showToast("success", "Product return and stock restoration recorded.");
+    await Promise.all([
+      refetch(),
+      qc.invalidateQueries({ queryKey: ["bill_items", id] }),
+      qc.invalidateQueries({ queryKey: ["bills", activeSalon?.id] }),
+      qc.invalidateQueries({ queryKey: ["inventory_products", activeSalon?.id] }),
+      qc.invalidateQueries({ queryKey: ["inventory_movements", activeSalon?.id] }),
+    ]);
+  }
+
   return (
     <ScreenShell title="Invoice detail" subtitle={bill?.invoice_number} showBack>
       {isLoading || !bill ? (
@@ -145,13 +188,14 @@ export default function InvoiceDetailScreen() {
         </View>
       ) : (
         <View className="gap-4">
-          <Card className="gap-3">
+          {/* Printed-receipt signature invoice card */}
+          <Card className="gap-4 p-4">
             <View className="flex-row items-start justify-between gap-2">
               <View className="min-w-0 flex-1 pr-1">
-                <Text style={{ color: p.ink }} className="text-base font-bold" numberOfLines={2}>
+                <Text style={{ color: p.ink }} className="text-base font-medium" numberOfLines={2}>
                   {activeSalon?.name}
                 </Text>
-                <Text style={{ color: p.muted }} className="mt-0.5 text-xs">
+                <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs">
                   {bill.invoice_number} · {formatShortDate(bill.created_at)}
                 </Text>
               </View>
@@ -167,20 +211,21 @@ export default function InvoiceDetailScreen() {
               />
             </View>
 
-            <View className="flex-row items-end justify-between gap-2 pt-1">
+            <View style={{ borderTopColor: p.border }} className="flex-row items-end justify-between gap-2 border-t pt-3">
               <View className="min-w-0 flex-1 pr-1">
-                <Text style={{ color: p.ink }} className="text-sm font-bold" numberOfLines={1}>
+                <Text style={{ color: p.muted }} className="text-xs">Customer</Text>
+                <Text style={{ color: p.ink }} className="mt-1 text-sm font-medium" numberOfLines={1}>
                   {bill.customers?.full_name || "Walk-in customer"}
                 </Text>
                 {!!bill.customers?.phone && (
-                  <Text style={{ color: p.muted }} className="text-xs">
+                  <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
                     {bill.customers.phone}
                   </Text>
                 )}
               </View>
               <Text
-                style={{ color: p.ink }}
-                className="max-w-[55%] shrink-0 text-right text-2xl font-extrabold"
+                style={[tabularStyle, { color: p.ink }]}
+                className="max-w-[55%] shrink-0 text-right text-2xl font-medium"
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.55}
@@ -188,69 +233,69 @@ export default function InvoiceDetailScreen() {
                 {formatCurrency(bill.total_amount, currency)}
               </Text>
             </View>
-          </Card>
 
-          <Card className="gap-2.5">
-            <Text style={{ color: p.ink }} className="text-sm font-bold">
-              Bill breakdown
-            </Text>
-            {items.map((item) => (
-              <View key={item.id} className="flex-row items-center justify-between">
-                <View className="flex-1 pr-2">
-                  <Text style={{ color: p.ink }} className="text-xs font-semibold">
-                    {item.item_name}
-                  </Text>
-                  <Text style={{ color: p.muted }} className="text-[11px]">
-                    {item.quantity} × {formatCurrency(item.unit_price, currency)} · Tax {item.tax_rate}%
+            <View style={{ borderTopColor: p.border }} className="gap-3 border-t pt-3">
+              <Text style={{ color: p.secondary }} className="text-xs font-medium">
+                Item breakdown
+              </Text>
+              {items.map((item) => (
+                <View key={item.id} className="flex-row items-start justify-between gap-2">
+                  <View className="flex-1 pr-2">
+                    <Text style={{ color: p.ink }} className="text-xs font-medium">
+                      {item.item_name}
+                    </Text>
+                    <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
+                      {item.quantity} × {formatCurrency(item.unit_price, currency)} · Tax {item.tax_rate}%
+                    </Text>
+                  </View>
+                  <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">
+                    {formatCurrency(item.line_total, currency)}
                   </Text>
                 </View>
-                <Text style={{ color: p.ink }} className="text-xs font-bold">
-                  {formatCurrency(item.line_total, currency)}
-                </Text>
-              </View>
-            ))}
+              ))}
+            </View>
 
-            <View style={{ borderTopColor: p.border }} className="mt-1 gap-1.5 border-t pt-2.5">
+            <View style={{ borderTopColor: p.border }} className="gap-2 border-t pt-3">
               <View className="flex-row justify-between">
-                <Text style={{ color: p.muted }} className="text-xs">Subtotal</Text>
-                <Text style={{ color: p.ink }} className="text-xs font-semibold">{formatCurrency(bill.subtotal, currency)}</Text>
+                <Text style={{ color: p.secondary }} className="text-xs">Subtotal</Text>
+                <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">{formatCurrency(bill.subtotal, currency)}</Text>
               </View>
               {bill.discount_amount > 0 && (
                 <View className="flex-row justify-between">
-                  <Text style={{ color: p.muted }} className="text-xs">Discount</Text>
-                  <Text style={{ color: p.danger }} className="text-xs font-semibold">− {formatCurrency(bill.discount_amount, currency)}</Text>
+                  <Text style={{ color: p.secondary }} className="text-xs">Discount</Text>
+                  <Text style={[tabularStyle, { color: p.danger }]} className="text-xs font-medium">-{formatCurrency(bill.discount_amount, currency)}</Text>
                 </View>
               )}
               <View className="flex-row justify-between">
-                <Text style={{ color: p.muted }} className="text-xs">Tax included</Text>
-                <Text style={{ color: p.ink }} className="text-xs font-semibold">{formatCurrency(bill.tax_amount, currency)}</Text>
+                <Text style={{ color: p.secondary }} className="text-xs">Tax included</Text>
+                <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">{formatCurrency(bill.tax_amount, currency)}</Text>
               </View>
-              <View className="flex-row justify-between">
-                <Text style={{ color: p.ink }} className="text-xs font-bold">Total paid</Text>
-                <Text style={{ color: p.success }} className="text-xs font-bold">{formatCurrency(bill.paid_amount, currency)}</Text>
+              <View style={{ borderTopColor: p.border }} className="mt-1 flex-row justify-between border-t pt-2">
+                <Text style={{ color: p.ink }} className="text-xs font-medium">Total paid</Text>
+                <Text style={[tabularStyle, { color: p.success }]} className="text-xs font-medium">{formatCurrency(bill.paid_amount, currency)}</Text>
               </View>
               {bill.due_amount > 0 && (
                 <View className="flex-row justify-between">
-                  <Text style={{ color: p.warning }} className="text-xs font-bold">Due balance</Text>
-                  <Text style={{ color: p.warning }} className="text-xs font-bold">{formatCurrency(bill.due_amount, currency)}</Text>
+                  <Text style={{ color: p.warning }} className="text-xs font-medium">Due balance</Text>
+                  <Text style={[tabularStyle, { color: p.warning }]} className="text-xs font-medium">{formatCurrency(bill.due_amount, currency)}</Text>
                 </View>
               )}
               {bill.refunded_amount > 0 && (
                 <View className="flex-row justify-between">
-                  <Text style={{ color: p.danger }} className="text-xs font-bold">Refunded</Text>
-                  <Text style={{ color: p.danger }} className="text-xs font-bold">{formatCurrency(bill.refunded_amount, currency)}</Text>
+                  <Text style={{ color: p.danger }} className="text-xs font-medium">Refunded</Text>
+                  <Text style={[tabularStyle, { color: p.danger }]} className="text-xs font-medium">{formatCurrency(bill.refunded_amount, currency)}</Text>
                 </View>
               )}
             </View>
           </Card>
 
-          <View className="flex-row gap-2.5">
+          <View className="flex-row gap-2">
             <Button title="Share on WhatsApp" onPress={shareWhatsApp} className="flex-1" />
             <Button title="PDF invoice" variant="outline" onPress={() => void printPdf()} className="flex-1" />
           </View>
 
           {(bill.due_amount > 0 || (canRefund && bill.paid_amount > bill.refunded_amount)) && (
-            <View className="flex-row gap-2.5">
+            <View className="flex-row flex-wrap gap-2">
               {bill.due_amount > 0 && (
                 <Button
                   title="Settle due"
@@ -260,6 +305,19 @@ export default function InvoiceDetailScreen() {
                     setSettlementOpen(true);
                   }}
                   className="flex-1"
+                />
+              )}
+              {canRefund && bill.paid_amount > bill.refunded_amount && items.some(
+                (item) => item.item_type === "product" && item.product_id && item.quantity > item.returned_quantity,
+              ) && (
+                <Button
+                  title="Return products"
+                  variant="outline"
+                  onPress={() => {
+                    setProductReturnQuantities({});
+                    setProductReturnReason("");
+                    setProductReturnOpen(true);
+                  }}
                 />
               )}
               {canRefund && bill.paid_amount > bill.refunded_amount && (
@@ -284,17 +342,17 @@ export default function InvoiceDetailScreen() {
         {bill && (
           <View className="gap-4 pb-4">
             <Card className="p-3">
-              <Text style={{ color: p.ink }} className="text-xs font-bold">
+              <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">
                 Invoice {bill.invoice_number}
               </Text>
-              <Text style={{ color: p.muted }} className="mt-0.5 text-[11px]">
+              <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs">
                 Total {formatCurrency(bill.total_amount, currency)} · Paid {formatCurrency(bill.paid_amount, currency)} · Due {formatCurrency(bill.due_amount, currency)}
               </Text>
             </Card>
 
             {bill.due_amount > 0 && (
               <Card className="gap-3">
-                <Text style={{ color: p.ink }} className="text-sm font-bold">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">
                   Settle outstanding due
                 </Text>
                 <Input
@@ -310,10 +368,10 @@ export default function InvoiceDetailScreen() {
                       key={m}
                       onPress={() => setDueMethod(m)}
                       style={{ backgroundColor: dueMethod === m ? p.accent : p.surfaceAlt }}
-                      className="flex-1 rounded-lg py-2"
+                      className="flex-1 rounded-lg py-2 active:opacity-80"
                     >
-                      <Text style={{ color: dueMethod === m ? "#fff" : p.ink }} className="text-center text-xs font-semibold uppercase">
-                        {m}
+                      <Text style={{ color: dueMethod === m ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
+                        {m === "upi" ? "UPI" : m}
                       </Text>
                     </Pressable>
                   ))}
@@ -324,7 +382,7 @@ export default function InvoiceDetailScreen() {
 
             {canRefund && bill.paid_amount > bill.refunded_amount && (
               <Card className="gap-3">
-                <Text style={{ color: p.ink }} className="text-sm font-bold">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">
                   Refund payment
                 </Text>
                 <Input
@@ -340,10 +398,10 @@ export default function InvoiceDetailScreen() {
                       key={m}
                       onPress={() => setRefundMethod(m)}
                       style={{ backgroundColor: refundMethod === m ? p.accent : p.surfaceAlt }}
-                      className="flex-1 rounded-lg py-2"
+                      className="flex-1 rounded-lg py-2 active:opacity-80"
                     >
-                      <Text style={{ color: refundMethod === m ? "#fff" : p.ink }} className="text-center text-xs font-semibold uppercase">
-                        {m}
+                      <Text style={{ color: refundMethod === m ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
+                        {m === "upi" ? "UPI" : m}
                       </Text>
                     </Pressable>
                   ))}
@@ -353,7 +411,7 @@ export default function InvoiceDetailScreen() {
                   required
                   value={refundReason}
                   onChangeText={setRefundReason}
-                  placeholder="Select or describe refund reason"
+                  placeholder="Describe refund reason"
                 />
                 <Button
                   title="Review refund"
@@ -365,6 +423,48 @@ export default function InvoiceDetailScreen() {
             )}
           </View>
         )}
+      </ModalSheet>
+
+      <ModalSheet
+        visible={productReturnOpen}
+        title="Return products"
+        onClose={() => setProductReturnOpen(false)}
+      >
+        <View className="gap-3 pb-4">
+          {items
+            .filter((item) => item.item_type === "product" && item.product_id)
+            .map((item) => {
+              const remaining = item.quantity - item.returned_quantity;
+              if (remaining <= 0) return null;
+              return (
+                <View key={item.id} className="gap-1">
+                  <Text style={{ color: p.ink }} className="text-sm font-medium">{item.item_name}</Text>
+                  <Input
+                    label={`Quantity to return (max ${remaining})`}
+                    value={productReturnQuantities[item.id] ?? ""}
+                    onChangeText={(value) => setProductReturnQuantities((current) => ({ ...current, [item.id]: value }))}
+                    keyboardType="decimal-pad"
+                  />
+                </View>
+              );
+            })}
+          <View className="flex-row gap-2">
+            {(["cash", "upi", "card"] as const).map((method) => (
+              <Pressable
+                key={method}
+                onPress={() => setProductReturnMethod(method)}
+                style={{ backgroundColor: productReturnMethod === method ? p.accent : p.surfaceAlt }}
+                className="flex-1 rounded-lg py-2 active:opacity-80"
+              >
+                <Text style={{ color: productReturnMethod === method ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
+                  {method === "upi" ? "UPI" : method}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Input label="Return reason" required value={productReturnReason} onChangeText={setProductReturnReason} maxLength={250} />
+          <Button title="Confirm return" variant="danger" loading={busy} onPress={() => void processProductReturn()} />
+        </View>
       </ModalSheet>
 
       <ConfirmDialog

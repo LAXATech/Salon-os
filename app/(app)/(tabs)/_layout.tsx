@@ -36,8 +36,8 @@ export default function TabsLayout() {
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.65}
-            style={{ color, fontSize: 11, fontWeight: "600", marginTop: 2, textAlign: "center" }}
+            minimumFontScale={0.7}
+            style={{ color, fontSize: 12, fontWeight: "500", marginTop: 2, textAlign: "center" }}
           >
             {text}
           </Text>
@@ -57,6 +57,18 @@ export default function TabsLayout() {
       route: "/(app)/services",
       icon: "scissors",
       show: isFeatureAllowed(allowedFeatures, "services"),
+    },
+    {
+      label: "Products & inventory",
+      route: "/(app)/inventory",
+      icon: "box",
+      show: isFeatureAllowed(allowedFeatures, "inventory"),
+    },
+    {
+      label: "Inventory reports",
+      route: "/(app)/inventory-report",
+      icon: "chart",
+      show: isFeatureAllowed(allowedFeatures, "inventory"),
     },
     {
       label: "WhatsApp marketing",
@@ -105,11 +117,11 @@ export default function TabsLayout() {
             backgroundColor: p.surface,
             borderTopColor: p.border,
             borderTopWidth: 1,
-            height: 62 + insets.bottom,
-            paddingBottom: 7 + insets.bottom,
-            paddingTop: 7,
+            height: 64 + insets.bottom,
+            paddingBottom: 8 + insets.bottom,
+            paddingTop: 8,
           },
-          tabBarLabelStyle: { fontSize: 11, fontWeight: "600", marginTop: 2 },
+          tabBarLabelStyle: { fontSize: 12, fontWeight: "500", marginTop: 2 },
         }}
       >
         <Tabs.Screen
@@ -118,7 +130,7 @@ export default function TabsLayout() {
             title: "Home",
             tabBarLabel: tabLabel("Home"),
             href: isFeatureAllowed(allowedFeatures, "dashboard") ? undefined : null,
-            tabBarIcon: ({ color }) => <Icon name="home" size={19} color={color} />,
+            tabBarIcon: ({ color }) => <Icon name="home" size={18} color={color} />,
           }}
         />
         <Tabs.Screen
@@ -127,7 +139,7 @@ export default function TabsLayout() {
             title: label("billing"),
             tabBarLabel: tabLabel(label("billing")),
             href: isFeatureAllowed(allowedFeatures, "billing") ? undefined : null,
-            tabBarIcon: ({ color }) => <Icon name="billing" size={19} color={color} />,
+            tabBarIcon: ({ color }) => <Icon name="billing" size={18} color={color} />,
           }}
         />
         <Tabs.Screen
@@ -136,7 +148,7 @@ export default function TabsLayout() {
             title: label("customers"),
             tabBarLabel: tabLabel(label("customers")),
             href: isFeatureAllowed(allowedFeatures, "customers") ? undefined : null,
-            tabBarIcon: ({ color }) => <Icon name="customers" size={19} color={color} />,
+            tabBarIcon: ({ color }) => <Icon name="customers" size={18} color={color} />,
           }}
         />
         <Tabs.Screen
@@ -145,7 +157,7 @@ export default function TabsLayout() {
             title: label("staff"),
             tabBarLabel: tabLabel(label("staff")),
             href: isFeatureAllowed(allowedFeatures, "staff") ? undefined : null,
-            tabBarIcon: ({ color }) => <Icon name="staff" size={19} color={color} />,
+            tabBarIcon: ({ color }) => <Icon name="staff" size={18} color={color} />,
           }}
         />
         <Tabs.Screen
@@ -153,7 +165,7 @@ export default function TabsLayout() {
           options={{
             title: "More",
             tabBarLabel: tabLabel("More"),
-            tabBarIcon: ({ color }) => <Icon name="more" size={19} color={color} />,
+            tabBarIcon: ({ color }) => <Icon name="more" size={18} color={color} />,
           }}
           listeners={{
             tabPress: (e) => {
@@ -184,20 +196,20 @@ export default function TabsLayout() {
                 backgroundColor: p.surface,
                 borderBottomColor: p.border,
               }}
-              className="flex-row items-center justify-between border-b px-2 py-3.5 last:border-b-0 active:opacity-75"
+              className="flex-row items-center justify-between border-b px-2 py-3 last:border-b-0 active:opacity-75"
             >
               <View className="flex-row items-center gap-3">
                 <View
                   style={{ backgroundColor: p.surfaceAlt }}
                   className="h-8 w-8 items-center justify-center rounded-lg"
                 >
-                  <Icon name={item.icon} size={15} color={p.ink} />
+                  <Icon name={item.icon} size={16} color={p.secondary} />
                 </View>
                 <Text style={{ color: p.ink }} className="text-sm font-medium">
                   {item.label}
                 </Text>
               </View>
-              <Icon name="chevronRight" size={14} color={p.muted} />
+              <Icon name="chevronRight" size={16} color={p.muted} />
             </Pressable>
           ))}
         </View>

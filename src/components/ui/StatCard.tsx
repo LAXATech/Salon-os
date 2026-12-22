@@ -1,5 +1,6 @@
 import { Text, View } from "react-native";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 
 interface StatCardProps {
   label: string;
@@ -13,7 +14,7 @@ export function StatCard({ label, value, hint, tone = "default", rightPill }: St
   const p = useTheme();
   const valueColor =
     tone === "accent"
-      ? p.accent
+      ? p.accentText
       : tone === "success"
         ? p.success
         : tone === "warning"
@@ -23,7 +24,7 @@ export function StatCard({ label, value, hint, tone = "default", rightPill }: St
             : p.ink;
 
   const pillMap = {
-    neutral: { bg: p.surfaceAlt, fg: p.muted },
+    neutral: { bg: p.surfaceAlt, fg: p.secondary },
     accent: { bg: p.accentSoft, fg: p.accentText },
     success: { bg: p.successSoft, fg: p.success },
     warning: { bg: p.warningSoft, fg: p.warning },
@@ -34,31 +35,31 @@ export function StatCard({ label, value, hint, tone = "default", rightPill }: St
   return (
     <View
       style={{ backgroundColor: p.surface, borderColor: p.border }}
-      className="min-w-0 flex-1 rounded-2xl border p-3.5"
+      className="flex-1 rounded-xl border p-4"
     >
       <View className="flex-row items-center justify-between gap-2">
         <View className="min-w-0 flex-1">
-          <Text style={{ color: p.muted }} className="text-[11px] font-medium" numberOfLines={1}>
+          <Text style={{ color: p.muted }} className="text-xs" numberOfLines={1}>
             {label}
           </Text>
           <Text
-            style={{ color: valueColor }}
-            className="mt-1 text-xl font-bold tracking-tight"
+            style={[{ color: valueColor, fontWeight: "500" }, tabularStyle]}
+            className="mt-1 text-2xl"
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.6}
+            minimumFontScale={0.75}
           >
             {value}
           </Text>
           {!!hint && (
-            <Text style={{ color: p.muted }} className="mt-0.5 text-[11px]" numberOfLines={2}>
+            <Text style={[{ color: p.muted }, tabularStyle]} className="mt-1 text-xs" numberOfLines={1}>
               {hint}
             </Text>
           )}
         </View>
         {rightPill && pillStyle && (
-          <View style={{ backgroundColor: pillStyle.bg }} className="rounded-full px-2.5 py-1">
-            <Text style={{ color: pillStyle.fg }} className="text-[11px] font-semibold">
+          <View style={{ backgroundColor: pillStyle.bg }} className="rounded-md px-2 py-1">
+            <Text style={{ color: pillStyle.fg, fontWeight: "500" }} className="text-xs">
               {rightPill.label}
             </Text>
           </View>

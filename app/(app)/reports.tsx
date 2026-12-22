@@ -4,12 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
+import { paymentMethodColors, pickSeriesColor, tabularStyle } from "@/theme/tokens";
 import { formatCurrency } from "@/lib/math";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { StatCard } from "@/components/ui/StatCard";
 import { VerticalBarChart } from "@/components/ui/VerticalBarChart";
+import { SimpleBarChart } from "@/components/ui/SimpleBarChart";
 import { SkeletonCard } from "@/components/ui/SkeletonCard";
 
 interface SalesReportPayload {
@@ -153,11 +155,11 @@ export default function ReportsScreen() {
   }
 
   return (
-    <ScreenShell title="Reports & exports" subtitle="Track performance and export summaries" showBack>
+    <ScreenShell title="Reports & exports" subtitle="Performance and exports" showBack>
       <View className="gap-4">
         {/* Range + Dual Export Buttons (Screen 22) */}
         <View className="flex-row flex-wrap items-center gap-2">
-          <View className="flex-row gap-1.5">
+          <View className="flex-row gap-2">
             {(["today", "month", "year"] as const).map((r) => (
               <Pressable
                 key={r}
@@ -166,9 +168,9 @@ export default function ReportsScreen() {
                   backgroundColor: range === r ? p.accentSoft : p.surface,
                   borderColor: range === r ? p.accent : p.border,
                 }}
-                className="rounded-full border px-2.5 py-1.5"
+                className="rounded-lg border px-3 py-2 active:opacity-80"
               >
-                <Text style={{ color: range === r ? p.accent : p.muted }} className="text-[11px] font-semibold capitalize">
+                <Text style={{ color: range === r ? p.accentText : p.secondary }} className="text-xs font-medium capitalize">
                   {r === "today" ? "Today" : r === "month" ? "Month" : "Year"}
                 </Text>
               </Pressable>
@@ -191,9 +193,9 @@ export default function ReportsScreen() {
                   backgroundColor: tab === tItem ? p.accent : p.surface,
                   borderColor: tab === tItem ? p.accent : p.border,
                 }}
-                className="rounded-full border px-3.5 py-1.5"
+                className="rounded-lg border px-3 py-2 active:opacity-80"
               >
-                <Text style={{ color: tab === tItem ? "#fff" : p.ink }} className="text-xs font-semibold capitalize">
+                <Text style={{ color: tab === tItem ? "#FFFFFF" : p.ink }} className="text-xs font-medium capitalize">
                   {tItem}
                 </Text>
               </Pressable>
@@ -207,120 +209,124 @@ export default function ReportsScreen() {
             <SkeletonCard lines={3} />
           </View>
         ) : (
-          <View className="gap-3.5">
+          <View className="gap-4">
             {/* Total Revenue Hero Card */}
             <Card>
-              <Text style={{ color: p.muted }} className="text-[10px] font-bold uppercase tracking-widest">
+              <Text style={{ color: p.muted }} className="text-xs font-medium">
                 Total revenue
               </Text>
               <Text
-                style={{ color: p.ink }}
-                className="mt-1 text-3xl font-extrabold tracking-tight"
+                style={[tabularStyle, { color: p.ink }]}
+                className="mt-1 text-3xl font-medium tracking-tight"
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.6}
               >
                 {formatCurrency(data.summary.net_billed, currency)}
               </Text>
-              <Text style={{ color: p.success }} className="mt-1 text-xs font-semibold">
+              <Text style={[tabularStyle, { color: p.success }]} className="mt-1 text-xs font-medium">
                 {data.summary.bill_count} bills · Tax {formatCurrency(data.summary.taxes, currency)}
               </Text>
             </Card>
 
             {tab === "overview" && (
               <>
-                <View className="flex-row gap-2.5">
+                <View className="flex-row gap-3">
                   <StatCard label="Collected" value={formatCurrency(data.summary.collected, currency)} tone="success" />
                   <StatCard label="Outstanding" value={formatCurrency(data.summary.outstanding_dues, currency)} tone="warning" />
                 </View>
-                <View className="flex-row gap-2.5">
+                <View className="flex-row gap-3">
                   <StatCard label="Discounts" value={formatCurrency(data.summary.discounts, currency)} />
                   <StatCard label="Refunds" value={formatCurrency(data.summary.refunds, currency)} tone="danger" />
                 </View>
                 <Card className="gap-3">
-                  <Text style={{ color: p.ink }} className="text-sm font-bold">
+                  <Text style={{ color: p.ink }} className="text-sm font-medium">
                     Revenue by payment method
                   </Text>
                   <VerticalBarChart
                     currency={currency}
-                    data={data.by_payment.map((pm) => ({
-                      label: pm.method.toUpperCase(),
+                    multiColor
+                    showShareBar
+                    data={data.by_payment.map((pm, idx) => ({
+                      label: pm.method === "upi" ? "UPI" : pm.method.charAt(0).toUpperCase() + pm.method.slice(1),
                       value: Number(pm.total),
+                      color: paymentMethodColors[pm.method.toLowerCase()]?.main ?? pickSeriesColor(idx).main,
                     }))}
                   />
                 </Card>
-                <Card className="gap-2.5">
-                  <Text style={{ color: p.ink }} className="text-sm font-bold">Top services</Text>
-                  {data.by_service.slice(0, 6).map((s) => (
-                    <View key={s.item_name} className="flex-row items-center justify-between gap-2">
-                      <View className="flex-1 pr-1">
-                        <Text style={{ color: p.ink }} className="text-xs font-semibold" numberOfLines={1}>{s.item_name}</Text>
-                        <Text style={{ color: p.muted }} className="text-[11px]">{s.quantity} bookings</Text>
-                      </View>
-                      <Text style={{ color: p.ink }} className="shrink-0 text-xs font-bold">{formatCurrency(s.revenue, currency)}</Text>
-                    </View>
-                  ))}
+                <Card className="gap-3">
+                  <Text style={{ color: p.ink }} className="text-sm font-medium">Top services</Text>
+                  <SimpleBarChart
+                    currency={currency}
+                    multiColor
+                    data={data.by_service.slice(0, 6).map((s) => ({
+                      label: s.item_name,
+                      sublabel: `${s.quantity}×`,
+                      value: Number(s.revenue || 0),
+                    }))}
+                  />
                 </Card>
               </>
             )}
 
             {tab === "payments" && (
-              <Card className="gap-2.5">
-                <Text style={{ color: p.ink }} className="text-sm font-bold">Payment breakdown</Text>
-                {data.by_payment.map((pm) => (
-                  <View key={pm.method} className="flex-row items-center justify-between gap-2">
-                    <View className="flex-1 pr-1">
-                      <Text style={{ color: p.ink }} className="text-xs font-bold uppercase">{pm.method}</Text>
-                      <Text style={{ color: p.muted }} className="text-[11px]">{pm.count} transactions</Text>
-                    </View>
-                    <Text style={{ color: p.ink }} className="shrink-0 text-sm font-bold">{formatCurrency(pm.total, currency)}</Text>
-                  </View>
-                ))}
+              <Card className="gap-3">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">Payment breakdown</Text>
+                <SimpleBarChart
+                  currency={currency}
+                  multiColor
+                  data={data.by_payment.map((pm, idx) => ({
+                    label: pm.method === "upi" ? "UPI" : pm.method.charAt(0).toUpperCase() + pm.method.slice(1),
+                    sublabel: `${pm.count} tx`,
+                    value: Number(pm.total),
+                    color: paymentMethodColors[pm.method.toLowerCase()]?.main ?? pickSeriesColor(idx).main,
+                  }))}
+                />
               </Card>
             )}
 
             {tab === "services" && (
-              <Card className="gap-2.5">
-                <Text style={{ color: p.ink }} className="text-sm font-bold">Service-wise sales</Text>
-                {data.by_service.map((s) => (
-                  <View key={s.item_name} className="flex-row items-center justify-between gap-2">
-                    <View className="flex-1 pr-1">
-                      <Text style={{ color: p.ink }} className="text-xs font-bold" numberOfLines={1}>{s.item_name}</Text>
-                      <Text style={{ color: p.muted }} className="text-[11px]">{s.quantity} sold</Text>
-                    </View>
-                    <Text style={{ color: p.ink }} className="shrink-0 text-sm font-bold">{formatCurrency(s.revenue, currency)}</Text>
-                  </View>
-                ))}
+              <Card className="gap-3">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">Service-wise sales</Text>
+                <SimpleBarChart
+                  currency={currency}
+                  multiColor
+                  data={data.by_service.map((s) => ({
+                    label: s.item_name,
+                    sublabel: `${s.quantity} sold`,
+                    value: Number(s.revenue),
+                  }))}
+                />
               </Card>
             )}
 
             {tab === "staff" && (
-              <Card className="gap-2.5">
-                <Text style={{ color: p.ink }} className="text-sm font-bold">Top performing staff</Text>
-                {data.by_staff.map((st) => (
-                  <View key={st.staff_name} className="flex-row items-center justify-between gap-2">
-                    <View className="flex-1 pr-1">
-                      <Text style={{ color: p.ink }} className="text-xs font-bold" numberOfLines={1}>{st.staff_name}</Text>
-                      <Text style={{ color: p.muted }} className="text-[11px]">{st.items} services</Text>
-                    </View>
-                    <Text style={{ color: p.ink }} className="shrink-0 text-sm font-bold">{formatCurrency(st.revenue, currency)}</Text>
-                  </View>
-                ))}
+              <Card className="gap-3">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">Top performing staff</Text>
+                <SimpleBarChart
+                  currency={currency}
+                  multiColor
+                  data={data.by_staff.map((st) => ({
+                    label: st.staff_name,
+                    sublabel: `${st.items} svcs`,
+                    value: Number(st.revenue),
+                  }))}
+                />
               </Card>
             )}
 
             {tab === "customers" && (
-              <Card className="gap-2.5">
-                <Text style={{ color: p.ink }} className="text-sm font-bold">Customer-wise sales</Text>
-                {data.by_customer.map((cu) => (
-                  <View key={cu.customer_name} className="flex-row items-center justify-between gap-2">
-                    <View className="flex-1 pr-1">
-                      <Text style={{ color: p.ink }} className="text-xs font-bold" numberOfLines={1}>{cu.customer_name}</Text>
-                      <Text style={{ color: p.muted }} className="text-[11px]">{cu.bills} bills</Text>
-                    </View>
-                    <Text style={{ color: p.ink }} className="shrink-0 text-sm font-bold">{formatCurrency(cu.net_spent, currency)}</Text>
-                  </View>
-                ))}
+              <Card className="gap-3">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">Customer-wise sales</Text>
+                <SimpleBarChart
+                  currency={currency}
+                  multiColor
+                  data={data.by_customer.map((cu) => ({
+                    label: cu.customer_name,
+                    sublabel: `${cu.bills} bills`,
+                    value: Number(cu.net_spent),
+                  }))}
+                />
               </Card>
             )}
           </View>

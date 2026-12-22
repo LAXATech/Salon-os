@@ -1,37 +1,23 @@
-import { useEffect, useRef } from "react";
-import { Animated, Platform, View } from "react-native";
+import { View } from "react-native";
 import { useTheme } from "@/theme/useTheme";
 
+/**
+ * Calm static loading placeholder (no looping opacity pulse).
+ */
 export function SkeletonCard({ lines = 3 }: { lines?: number }) {
   const p = useTheme();
-  const opacity = useRef(new Animated.Value(0.45)).current;
-
-  useEffect(() => {
-    const useNative = Platform.OS !== "web";
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.9, duration: 700, useNativeDriver: useNative }),
-        Animated.timing(opacity, { toValue: 0.45, duration: 700, useNativeDriver: useNative }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [opacity]);
 
   return (
     <View
       style={{ backgroundColor: p.surface, borderColor: p.border }}
-      className="rounded-2xl border p-4"
+      className="gap-2 rounded-xl border p-4"
     >
-      <Animated.View
-        style={{ backgroundColor: p.surfaceAlt, opacity }}
-        className="mb-3 h-4 w-1/2 rounded-md"
-      />
+      <View style={{ backgroundColor: p.surfaceAlt }} className="h-4 w-2/5 rounded-md" />
       {Array.from({ length: lines }).map((_, idx) => (
-        <Animated.View
+        <View
           key={idx}
-          style={{ backgroundColor: p.surfaceAlt, opacity }}
-          className={`mt-2 h-3 rounded-md ${idx === lines - 1 ? "w-2/3" : "w-full"}`}
+          style={{ backgroundColor: p.surfaceAlt }}
+          className={`h-3 rounded-md ${idx === lines - 1 ? "w-2/3" : "w-full"}`}
         />
       ))}
     </View>

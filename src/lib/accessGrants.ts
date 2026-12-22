@@ -38,6 +38,13 @@ export const SALON_FEATURE_OPTIONS: FeatureOption[] = [
     tab: false,
   },
   {
+    key: "inventory",
+    label: "Products & Inventory",
+    description: "Products, stock, suppliers, purchases, and returns",
+    route: "/(app)/inventory",
+    tab: false,
+  },
+  {
     key: "staff",
     label: "Staff & GPS Attendance",
     description: "GPS check-in/out, leave & attendance",

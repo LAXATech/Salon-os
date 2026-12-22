@@ -3,6 +3,7 @@ import { formatCurrency, formatShortDate } from "./math.ts";
 
 export function buildInvoiceHtml(salon: Salon, bill: Bill, items: BillItem[]): string {
   const currency = salon.currency || "INR";
+  const logoUrl = getHttpsUrl(salon.business_logo_url);
   const rows = items
     .map(
       (item) => `
@@ -26,10 +27,12 @@ export function buildInvoiceHtml(salon: Salon, bill: Bill, items: BillItem[]): s
       <body style="font-family:Helvetica,Arial,sans-serif;color:#201B19;padding:24px;max-width:720px;margin:0 auto;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #A75F48;padding-bottom:16px;">
           <div>
+            ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(salon.name)} logo" style="display:block;max-width:140px;max-height:64px;object-fit:contain;margin-bottom:8px;" />` : ""}
             <h1 style="margin:0;font-size:22px;color:#201B19;">${escapeHtml(salon.name)}</h1>
             ${salon.address ? `<p style="margin:4px 0;font-size:12px;color:#766D68;">${escapeHtml(salon.address)}</p>` : ""}
             ${salon.phone ? `<p style="margin:2px 0;font-size:12px;color:#766D68;">Ph: ${escapeHtml(salon.phone)}</p>` : ""}
             ${salon.gst_number ? `<p style="margin:2px 0;font-size:12px;color:#766D68;">GSTIN: ${escapeHtml(salon.gst_number)}</p>` : ""}
+            ${salon.counter_name ? `<p style="margin:2px 0;font-size:12px;color:#766D68;">Counter: ${escapeHtml(salon.counter_name)}</p>` : ""}
           </div>
           <div style="text-align:right;">
             <div style="font-size:12px;color:#A75F48;font-weight:bold;">TAX INVOICE</div>
@@ -82,6 +85,7 @@ export function buildInvoiceHtml(salon: Salon, bill: Bill, items: BillItem[]): s
         <p style="margin-top:32px;text-align:center;font-size:11px;color:#766D68;">
           Thank you for visiting ${escapeHtml(salon.name)} · Powered by Premium Salon OS
         </p>
+        ${salon.upi_id ? `<p style="text-align:center;font-size:11px;color:#766D68;">UPI payments: ${escapeHtml(salon.upi_id)}</p>` : ""}
       </body>
     </html>
   `;
@@ -106,4 +110,13 @@ function escapeHtml(value: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function getHttpsUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
 }

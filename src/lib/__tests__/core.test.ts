@@ -4,6 +4,7 @@ import { calculateBillTotals, formatCurrency, haversineMeters } from "../math.ts
 import { buildInvoiceHtml, buildWhatsAppBillText } from "../invoiceHtml.ts";
 import { extractAccessCode, getFirstAllowedRoute, isFeatureAllowed } from "../accessGrants.ts";
 import { parseServicesFileContent } from "../serviceImport.ts";
+import { buildUpiPaymentUri } from "../payments.ts";
 import type { Bill, BillItem, Salon } from "../../types/database.ts";
 
 describe("Billing calculation", () => {
@@ -44,6 +45,24 @@ describe("Currency formatting", () => {
   });
 });
 
+describe("UPI payment URI", () => {
+  it("encodes the payee and amount for a dynamic QR payment", () => {
+    const uri = buildUpiPaymentUri("salon@bank", "Viyan Studio", 1250.5, "Bill 42");
+    assert.ok(uri);
+    const params = new URLSearchParams(uri.split("?")[1]);
+    assert.equal(params.get("pa"), "salon@bank");
+    assert.equal(params.get("pn"), "Viyan Studio");
+    assert.equal(params.get("am"), "1250.50");
+    assert.equal(params.get("cu"), "INR");
+    assert.equal(params.get("tn"), "Bill 42");
+  });
+
+  it("rejects malformed UPI IDs and non-positive amounts", () => {
+    assert.equal(buildUpiPaymentUri("not-a-upi-id", "Salon", 100), null);
+    assert.equal(buildUpiPaymentUri("salon@bank", "Salon", 0), null);
+  });
+});
+
 describe("Invoice HTML & WhatsApp text", () => {
   const salon = { name: "Viyan Studio", currency: "INR", address: "Chennai", phone: "9876543210", gst_number: "33AAA" } as Salon;
   const bill = {
@@ -67,7 +86,7 @@ describe("Invoice HTML & WhatsApp text", () => {
     customers: { full_name: "Karthik", phone: "9876543210" },
   } as Bill;
   const items: BillItem[] = [
-    { id: "i1", bill_id: "b1", service_id: "sv1", staff_id: null, item_name: "Haircut", item_type: "service", quantity: 1, unit_price: 500, tax_rate: 18, tax_amount: 90, line_total: 590 },
+    { id: "i1", bill_id: "b1", service_id: "sv1", product_id: null, staff_id: null, item_name: "Haircut", item_type: "service", quantity: 1, unit_price: 500, unit_cost: 0, tax_rate: 18, tax_amount: 90, line_total: 590, returned_quantity: 0 },
   ];
 
   it("escapes and formats invoice HTML and WhatsApp summary", () => {

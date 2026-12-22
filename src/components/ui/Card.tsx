@@ -7,7 +7,7 @@ export function Card({ children, style, className = "", ...rest }: PropsWithChil
   return (
     <View
       style={[{ backgroundColor: p.surface, borderColor: p.border }, style]}
-      className={`rounded-2xl border p-4 ${className}`}
+      className={`rounded-xl border p-4 ${className}`}
       {...rest}
     >
       {children}

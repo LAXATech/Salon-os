@@ -14,13 +14,13 @@ export function EmptyState({ title, subtitle, actionLabel, onAction }: EmptyStat
   return (
     <View
       style={{ backgroundColor: p.surface, borderColor: p.border }}
-      className="items-center rounded-2xl border border-dashed p-8"
+      className="items-center rounded-xl border border-dashed p-8"
     >
-      <Text style={{ color: p.ink }} className="text-center text-base font-semibold">
+      <Text style={{ color: p.ink, fontWeight: "500" }} className="text-center text-sm">
         {title}
       </Text>
       {!!subtitle && (
-        <Text style={{ color: p.muted }} className="mt-1.5 text-center text-sm">
+        <Text style={{ color: p.muted }} className="mt-2 text-center text-xs leading-4">
           {subtitle}
         </Text>
       )}

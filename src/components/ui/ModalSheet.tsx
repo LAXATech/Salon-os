@@ -2,6 +2,7 @@ import { PropsWithChildren } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme/useTheme";
+import { Icon } from "./Icon";
 
 interface ModalSheetProps {
   visible: boolean;
@@ -12,35 +13,37 @@ interface ModalSheetProps {
 export function ModalSheet({ visible, title, onClose, children }: PropsWithChildren<ModalSheetProps>) {
   const p = useTheme();
   const insets = useSafeAreaInsets();
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        className="flex-1 justify-end bg-black/50 sm:items-center sm:justify-center sm:p-6"
+        className="flex-1 justify-end bg-black/40 sm:items-center sm:justify-center sm:p-6"
       >
         <View
           style={{
             backgroundColor: p.bg,
             borderColor: p.border,
-            paddingBottom: Math.max(24, insets.bottom + 12),
+            maxHeight: "90%",
+            paddingBottom: Math.max(insets.bottom, 20),
           }}
-          className="max-h-[90%] w-full rounded-t-3xl border px-5 pt-5 sm:max-w-lg sm:rounded-3xl"
+          className="w-full rounded-t-2xl border px-5 pt-5 sm:max-w-lg sm:rounded-2xl"
         >
-          <View className="mb-4 flex-row items-start justify-between gap-3">
-            <Text style={{ color: p.ink }} className="flex-1 text-xl font-bold" numberOfLines={2}>
+          <View className="mb-4 flex-row items-center justify-between gap-3">
+            <Text style={{ color: p.ink, fontWeight: "500" }} className="flex-1 text-lg" numberOfLines={2}>
               {title}
             </Text>
-            <Pressable onPress={onClose} hitSlop={8} className="shrink-0 rounded-lg px-2 py-1">
-              <Text style={{ color: p.muted }} className="text-sm font-semibold">
-                Close
-              </Text>
+            <Pressable
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              style={{ backgroundColor: p.surfaceAlt, borderColor: p.border, borderWidth: 1 }}
+              className="h-8 w-8 items-center justify-center rounded-lg active:opacity-75"
+            >
+              <Icon name="close" size={16} color={p.secondary} />
             </Pressable>
           </View>
-          <ScrollView
-            style={{ flexShrink: 1 }}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
         </View>

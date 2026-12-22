@@ -6,24 +6,28 @@ import { useTheme } from "@/theme/useTheme";
 export function ToastBanner() {
   const toast = useAppStore((s) => s.toast);
   const clearToast = useAppStore((s) => s.clearToast);
-  const insets = useSafeAreaInsets();
   const p = useTheme();
+  const insets = useSafeAreaInsets();
 
   if (!toast) return null;
-  const bg = toast.type === "error" ? p.danger : toast.type === "success" ? p.success : p.accent;
+  const dotColor =
+    toast.type === "error" ? p.danger : toast.type === "success" ? p.success : p.accent;
 
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: "absolute", left: 16, right: 16, top: insets.top + 8, zIndex: 1000, elevation: 12 }}
+      style={{ position: "absolute", left: 16, right: 16, top: insets.top + 8, zIndex: 1000 }}
       className="items-center"
     >
       <Pressable
         onPress={clearToast}
-        style={{ backgroundColor: bg }}
-        className="w-full max-w-md rounded-xl px-4 py-3 shadow-md"
+        style={{ backgroundColor: p.surface, borderColor: p.border }}
+        className="w-full max-w-md flex-row items-center gap-2 rounded-xl border px-4 py-3"
       >
-        <Text className="text-center text-sm font-semibold text-white">{toast.text}</Text>
+        <View style={{ backgroundColor: dotColor, width: 8, height: 8, borderRadius: 4 }} />
+        <Text style={{ color: p.ink, fontWeight: "500" }} className="flex-1 text-sm">
+          {toast.text}
+        </Text>
       </Pressable>
     </View>
   );

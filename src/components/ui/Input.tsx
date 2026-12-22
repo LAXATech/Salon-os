@@ -1,14 +1,14 @@
 import { Text, TextInput, TextInputProps, View } from "react-native";
-import { Icon, IconName } from "@/components/ui/Icon";
 import { useTheme } from "@/theme/useTheme";
+import { Icon, IconName } from "@/components/ui/Icon";
 
 interface InputProps extends TextInputProps {
   label?: string;
   required?: boolean;
   helperText?: string;
   error?: string;
-  containerClassName?: string;
   leftIcon?: IconName;
+  containerClassName?: string;
 }
 
 export function Input({
@@ -16,48 +16,65 @@ export function Input({
   required = false,
   helperText,
   error,
-  containerClassName = "",
   leftIcon,
+  containerClassName = "",
   style,
+  multiline,
   ...rest
 }: InputProps) {
   const p = useTheme();
+  const baseHeight = multiline ? "min-h-20" : "min-h-11";
+
   return (
-    <View className={`gap-1.5 ${containerClassName}`}>
+    <View className={`gap-2 ${containerClassName}`}>
       {!!label && (
-        <Text style={{ color: p.muted }} className="text-xs font-semibold uppercase tracking-wider">
+        <Text style={{ color: p.secondary, fontWeight: "500" }} className="text-xs">
           {label}
           {required ? <Text style={{ color: p.danger }}> *</Text> : null}
         </Text>
       )}
-      <View>
+      {leftIcon ? (
+        <View
+          style={{
+            backgroundColor: p.surface,
+            borderColor: error ? p.danger : p.border,
+          }}
+          className={`${baseHeight} flex-row items-center gap-2 rounded-lg border px-3`}
+        >
+          <Icon name={leftIcon} size={16} color={p.muted} />
+          <TextInput
+            placeholderTextColor={p.muted}
+            accessibilityLabel={rest.accessibilityLabel ?? label}
+            multiline={multiline}
+            style={[
+              { color: p.ink, flex: 1, paddingVertical: 8 },
+              multiline ? { textAlignVertical: "top" } : null,
+              style,
+            ]}
+            className="text-sm"
+            {...rest}
+          />
+        </View>
+      ) : (
         <TextInput
           placeholderTextColor={p.muted}
           accessibilityLabel={rest.accessibilityLabel ?? label}
+          multiline={multiline}
           style={[
             {
               backgroundColor: p.surface,
               borderColor: error ? p.danger : p.border,
               color: p.ink,
             },
-            leftIcon ? { paddingLeft: 42 } : null,
-            rest.multiline ? { textAlignVertical: "top" as const, minHeight: 88 } : null,
+            multiline ? { textAlignVertical: "top" } : null,
             style,
           ]}
-          className="min-h-12 rounded-xl border px-4 py-3 text-base"
+          className={`${baseHeight} rounded-lg border px-3 py-2 text-sm`}
           {...rest}
         />
-        {leftIcon ? (
-          <View
-            pointerEvents="none"
-            className="absolute bottom-0 left-4 top-0 justify-center"
-          >
-            <Icon name={leftIcon} size={18} color={p.muted} />
-          </View>
-        ) : null}
-      </View>
+      )}
       {!!error ? (
-        <Text accessibilityRole="alert" style={{ color: p.danger }} className="text-xs font-medium">
+        <Text accessibilityRole="alert" style={{ color: p.danger }} className="text-xs">
           {error}
         </Text>
       ) : !!helperText ? (

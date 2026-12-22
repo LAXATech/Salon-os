@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/stores/app";
 import { useLocalCatalogStore } from "@/stores/localCatalog";
 import { useTheme } from "@/theme/useTheme";
+import { seriesPalette, tabularStyle } from "@/theme/tokens";
 import { formatCurrency, formatShortDate } from "@/lib/math";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { StatCard } from "@/components/ui/StatCard";
@@ -14,6 +15,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Icon, IconName } from "@/components/ui/Icon";
 import { VerticalBarChart } from "@/components/ui/VerticalBarChart";
+import { SimpleBarChart } from "@/components/ui/SimpleBarChart";
 import { SkeletonCard } from "@/components/ui/SkeletonCard";
 
 type DatePreset = "today" | "7d" | "month";
@@ -66,13 +68,6 @@ function getDateRange(preset: DatePreset): { start: string; end: string } {
   }
   const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
   return { start, end };
-}
-
-function getGreetingPrefix(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
 }
 
 export default function DashboardScreen() {
@@ -185,30 +180,46 @@ export default function DashboardScreen() {
 
   const presetLabel = preset === "today" ? "Today" : preset === "7d" ? "7 days" : "This month";
 
-  const allQuickActions: Array<{ label: string; icon: IconName; route: string; primary?: boolean; show: boolean }> = [
+  const allQuickActions: Array<{
+    label: string;
+    icon: IconName;
+    route: string;
+    primary?: boolean;
+    tintBg: string;
+    tintFg: string;
+    show: boolean;
+  }> = [
     {
       label: "New bill",
       icon: "plus",
       route: "/(app)/(tabs)/billing",
       primary: true,
+      tintBg: seriesPalette[0]!.soft,
+      tintFg: seriesPalette[0]!.ink,
       show: !allowedFeatures || allowedFeatures.includes("billing"),
     },
     {
       label: "Customer",
       icon: "customers",
       route: "/(app)/(tabs)/customers",
+      tintBg: seriesPalette[2]!.soft,
+      tintFg: seriesPalette[2]!.ink,
       show: !allowedFeatures || allowedFeatures.includes("customers"),
     },
     {
       label: "Service",
       icon: "sparkles",
       route: "/(app)/services",
+      tintBg: seriesPalette[4]!.soft,
+      tintFg: seriesPalette[4]!.ink,
       show: !allowedFeatures || allowedFeatures.includes("services"),
     },
     {
       label: "Attendance",
       icon: "pin",
       route: "/(app)/(tabs)/staff",
+      tintBg: seriesPalette[1]!.soft,
+      tintFg: seriesPalette[1]!.ink,
       show: !allowedFeatures || allowedFeatures.includes("staff"),
     },
   ];
@@ -216,18 +227,18 @@ export default function DashboardScreen() {
 
   return (
     <ScreenShell
-      title={getGreetingPrefix()}
+      title="Overview"
       subtitle={activeSalon?.name}
       rightSlot={
         <Pressable
           onPress={cyclePreset}
           style={{ backgroundColor: p.surface, borderColor: p.border }}
-          className="h-9 flex-row items-center gap-1 rounded-full border px-3"
+          className="h-9 flex-row items-center gap-1 rounded-lg border px-3 active:opacity-80"
         >
-          <Text style={{ color: p.accent }} className="text-xs font-semibold">
+          <Text style={{ color: p.ink }} className="text-xs font-medium">
             {presetLabel}
           </Text>
-          <Icon name="chevronDown" size={12} color={p.accent} />
+          <Icon name="chevronDown" size={14} color={p.secondary} />
         </Pressable>
       }
     >
@@ -246,12 +257,12 @@ export default function DashboardScreen() {
             <Pressable
               onPress={() => void refetch()}
               style={{ backgroundColor: p.surface, borderColor: p.border }}
-              className="flex-row items-center justify-between rounded-xl border px-3.5 py-2.5"
+              className="flex-row items-center justify-between rounded-xl border px-4 py-3 active:opacity-80"
             >
-              <Text style={{ color: p.muted }} className="flex-1 pr-3 text-xs font-medium">
-                Live data unavailable right now.
+              <Text style={{ color: p.secondary }} className="flex-1 pr-3 text-xs">
+                Live data unavailable right now
               </Text>
-              <Text style={{ color: p.accent }} className="text-xs font-semibold">
+              <Text style={{ color: p.accentText }} className="text-xs font-medium">
                 Retry
               </Text>
             </Pressable>
@@ -260,14 +271,14 @@ export default function DashboardScreen() {
           {isLocal && localServices.length === 0 && (
             <Card className="gap-3 p-4">
               <View className="gap-1">
-                <Text style={{ color: p.ink }} className="text-sm font-bold">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">
                   Set up your services
                 </Text>
-                <Text style={{ color: p.muted }} className="text-xs leading-4">
-                  Add services manually or upload a CSV / JSON file from your earlier list. Billing and reports use these services automatically.
+                <Text style={{ color: p.secondary }} className="text-xs leading-5">
+                  Add services manually or import a CSV or JSON file so billing and reports stay in sync
                 </Text>
               </View>
-              <View className="flex-row gap-2.5">
+              <View className="flex-row gap-2">
                 <Button
                   title="Add service"
                   size="sm"
@@ -275,7 +286,7 @@ export default function DashboardScreen() {
                   onPress={() => router.push("/(app)/services?open=add" as unknown as Href)}
                 />
                 <Button
-                  title="Upload file"
+                  title="Import file"
                   variant="secondary"
                   size="sm"
                   className="flex-1"
@@ -286,20 +297,20 @@ export default function DashboardScreen() {
           )}
 
           {/* 2x2 KPI Grid */}
-          <View className="gap-2.5">
-            <View className="flex-row gap-2.5">
+          <View className="gap-3">
+            <View className="flex-row gap-3">
               <StatCard
                 label="Today's sales"
                 value={formatCurrency(dashboard.today_sales, currency)}
-                hint={`${dashboard.today_bills} bills today`}
+                hint={`${dashboard.today_bills} bills`}
               />
               <StatCard
                 label="Monthly sales"
                 value={formatCurrency(dashboard.month_sales, currency)}
-                hint={`Selected: ${formatCurrency(dashboard.period_sales, currency)}`}
+                hint={`${presetLabel}: ${formatCurrency(dashboard.period_sales, currency)}`}
               />
             </View>
-            <View className="flex-row gap-2.5">
+            <View className="flex-row gap-3">
               <StatCard
                 label="Customers"
                 value={String(dashboard.total_customers)}
@@ -323,13 +334,34 @@ export default function DashboardScreen() {
             />
           </View>
 
+          {/* Sales Overview Vertical Bar Chart */}
+          <Card className="gap-3">
+            <View className="flex-row items-center justify-between">
+              <Text style={{ color: p.ink }} className="text-sm font-medium">
+                Sales overview
+              </Text>
+              <Text style={{ color: p.muted }} className="text-xs">
+                Last 7 days
+              </Text>
+            </View>
+            <VerticalBarChart
+              currency={currency}
+              multiColor
+              showShareBar
+              data={(dashboard.daily_series ?? []).slice(-7).map((d) => ({
+                label: d.day.slice(8),
+                value: Number(d.sales || 0),
+              }))}
+            />
+          </Card>
+
           {/* Quick Actions Row */}
           {quickActions.length > 0 && (
             <View className="gap-2">
-              <Text style={{ color: p.ink }} className="px-0.5 text-sm font-bold">
+              <Text style={{ color: p.ink }} className="px-1 text-sm font-medium">
                 Quick actions
               </Text>
-              <View className="flex-row gap-2.5">
+              <View className="flex-row gap-2">
                 {quickActions.map((act) => (
                   <Pressable
                     key={act.label}
@@ -339,20 +371,20 @@ export default function DashboardScreen() {
                       borderColor: act.primary ? p.accent : p.border,
                       borderWidth: 1,
                     }}
-                    className="flex-1 items-center rounded-2xl py-3 active:opacity-80"
+                    className="flex-1 items-center rounded-xl py-3 active:opacity-80"
                   >
                     <View
-                      style={{ backgroundColor: act.primary ? p.accentSoft : p.surfaceAlt }}
-                      className="mb-1.5 h-8 w-8 items-center justify-center rounded-xl"
+                      style={{ backgroundColor: act.tintBg }}
+                      className="mb-2 h-8 w-8 items-center justify-center rounded-lg"
                     >
-                      <Icon name={act.icon} size={15} color={act.primary ? p.accent : p.ink} />
+                      <Icon name={act.icon} size={16} color={act.tintFg} />
                     </View>
                     <Text
                       style={{ color: p.ink }}
-                      className="px-1 text-[11px] font-semibold"
+                      className="px-1 text-xs font-medium"
                       numberOfLines={1}
                       adjustsFontSizeToFit
-                      minimumFontScale={0.7}
+                      minimumFontScale={0.75}
                     >
                       {act.label}
                     </Text>
@@ -362,61 +394,42 @@ export default function DashboardScreen() {
             </View>
           )}
 
-          {/* Sales Overview Vertical Bar Chart */}
-          <Card className="gap-3">
-            <View className="flex-row items-center justify-between">
-              <Text style={{ color: p.ink }} className="text-sm font-bold">
-                Sales overview
-              </Text>
-              <Text style={{ color: p.accent }} className="text-xs font-semibold">
-                7 days
-              </Text>
-            </View>
-            <VerticalBarChart
-              currency={currency}
-              data={(dashboard.daily_series ?? []).slice(-7).map((d) => ({
-                label: d.day.slice(8),
-                value: Number(d.sales || 0),
-              }))}
-            />
-          </Card>
-
           {/* Recent Transactions */}
           <Card className="gap-3">
             <View className="flex-row items-center justify-between">
-              <Text style={{ color: p.ink }} className="text-sm font-bold">
+              <Text style={{ color: p.ink }} className="text-sm font-medium">
                 Recent transactions
               </Text>
-              <Pressable onPress={() => router.push("/(app)/bill-history" as Href)}>
-                <Text style={{ color: p.accent }} className="text-xs font-semibold">
-                  {isRefetching ? "Updating..." : "See all"}
+              <Pressable onPress={() => router.push("/(app)/bill-history" as Href)} className="active:opacity-70">
+                <Text style={{ color: p.accentText }} className="text-xs font-medium">
+                  {isRefetching ? "Updating…" : "See all"}
                 </Text>
               </Pressable>
             </View>
 
             {dashboard.recent_bills.length === 0 ? (
               <Text style={{ color: p.muted }} className="py-2 text-xs">
-                No transactions yet. Create your first bill to see live sales.
+                No transactions yet
               </Text>
             ) : (
-              <View className="gap-2.5">
+              <View className="gap-3">
                 {dashboard.recent_bills.slice(0, 6).map((bill) => (
                   <Pressable
                     key={bill.id}
                     onPress={() => router.push(`/(app)/invoice/${bill.id}` as unknown as Href)}
                     style={{ borderBottomColor: p.border }}
-                    className="flex-row items-center justify-between border-b pb-2.5 last:border-b-0 last:pb-0"
+                    className="flex-row items-center justify-between border-b pb-3 last:border-b-0 last:pb-0 active:opacity-75"
                   >
-                    <View className="flex-1 pr-2">
-                      <Text style={{ color: p.ink }} className="text-sm font-semibold" numberOfLines={1}>
+                    <View className="flex-1 pr-3">
+                      <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>
                         {bill.customer_name}
                       </Text>
-                      <Text style={{ color: p.muted }} className="mt-0.5 text-[11px]">
+                      <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs">
                         {bill.invoice_number} · {formatShortDate(bill.created_at)}
                       </Text>
                     </View>
                     <View className="items-end gap-1">
-                      <Text style={{ color: p.ink }} className="text-sm font-bold">
+                      <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">
                         {formatCurrency(bill.total_amount, currency)}
                       </Text>
                       <Badge
@@ -438,25 +451,19 @@ export default function DashboardScreen() {
 
           {/* Popular Services */}
           {dashboard.popular_services.length > 0 && (
-            <Card className="gap-2.5">
-              <Text style={{ color: p.ink }} className="text-sm font-bold">
+            <Card className="gap-3">
+              <Text style={{ color: p.ink }} className="text-sm font-medium">
                 Popular services
               </Text>
-              {dashboard.popular_services.slice(0, 5).map((svc) => (
-                <View key={svc.item_name} className="flex-row items-center justify-between">
-                  <View className="flex-1 pr-2">
-                    <Text style={{ color: p.ink }} className="text-xs font-semibold">
-                      {svc.item_name}
-                    </Text>
-                    <Text style={{ color: p.muted }} className="text-[11px]">
-                      {svc.count} bookings
-                    </Text>
-                  </View>
-                  <Text style={{ color: p.ink }} className="text-xs font-bold">
-                    {formatCurrency(svc.revenue, currency)}
-                  </Text>
-                </View>
-              ))}
+              <SimpleBarChart
+                currency={currency}
+                multiColor
+                data={dashboard.popular_services.slice(0, 5).map((svc) => ({
+                  label: svc.item_name,
+                  sublabel: `${svc.count}×`,
+                  value: Number(svc.revenue || 0),
+                }))}
+              />
             </Card>
           )}
         </View>

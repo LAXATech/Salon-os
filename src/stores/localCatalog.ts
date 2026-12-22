@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { Bill, Customer, Service, ServiceCategory } from "@/types/database";
 import { ParsedServiceRow } from "@/lib/serviceImport";
+import { useLocalInventoryStore } from "@/stores/localInventory";
 
 // Keep Metro on Zustand's CommonJS entry; its ESM middleware leaves import.meta.env in web dev bundles.
 const zustandMiddleware: typeof import("zustand/middleware") = require("zustand/middleware");
@@ -12,10 +13,13 @@ export const LOCAL_SALON_ID = "local-salon";
 export interface LocalBill extends Bill {
   customer_name: string;
   items: Array<{
-    service_id: string;
+    service_id: string | null;
+    product_id: string | null;
+    item_type: "service" | "combo" | "product";
     item_name: string;
     quantity: number;
     unit_price: number;
+    unit_cost: number;
     tax_rate: number;
   }>;
   payments: Array<{
@@ -220,6 +224,7 @@ export const useLocalCatalogStore = create<LocalCatalogState>()(
 
       createBill: (input) => {
         const state = get();
+        const newBillId = makeId("bill");
         const paidAmount = Number(
           input.payments.reduce((sum, p) => sum + Number(p.amount || 0), 0).toFixed(2),
         );
@@ -233,7 +238,7 @@ export const useLocalCatalogStore = create<LocalCatalogState>()(
         const nowIso = new Date().toISOString();
 
         const created: LocalBill = {
-          id: makeId("bill"),
+          id: newBillId,
           salon_id: LOCAL_SALON_ID,
           customer_id: customer?.id ?? null,
           customer_name: customer?.full_name ?? "Walk-in",
@@ -268,6 +273,14 @@ export const useLocalCatalogStore = create<LocalCatalogState>()(
             )
           : state.customers;
 
+        useLocalInventoryStore.getState().sellProducts(
+          input.items.flatMap((item) =>
+            item.item_type === "product" && item.product_id
+              ? [{ product_id: item.product_id, quantity: item.quantity }]
+              : [],
+          ),
+          created.id,
+        );
         set({ bills: [created, ...state.bills], customers: nextCustomers });
         return created;
       },

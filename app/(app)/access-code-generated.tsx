@@ -4,6 +4,7 @@ import { Platform, Pressable, Share, Text, View } from "react-native";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -73,13 +74,13 @@ export default function AccessCodeGeneratedScreen() {
         {/* Unique Access Code Card (Screen 15) */}
         <Card>
           <Badge label={isActive ? "Active code" : "Revoked"} tone={isActive ? "accent" : "danger"} />
-          <Text style={{ color: p.muted }} className="mt-3 text-[11px] font-semibold uppercase tracking-wider">
+          <Text style={{ color: p.muted }} className="mt-3 text-xs font-medium">
             Unique access code
           </Text>
           <View className="mt-1 flex-row items-center justify-between gap-2">
             <Text
-              style={{ color: p.ink }}
-              className="min-w-0 flex-1 text-2xl font-extrabold tracking-widest"
+              style={[tabularStyle, { color: p.ink }]}
+              className="min-w-0 flex-1 text-2xl font-medium"
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.55}
@@ -94,9 +95,9 @@ export default function AccessCodeGeneratedScreen() {
                 )
               }
               style={{ backgroundColor: p.accentSoft }}
-              className="shrink-0 rounded-lg px-3 py-1.5"
+              className="shrink-0 rounded-lg px-3 py-2 active:opacity-80"
             >
-              <Text style={{ color: p.accent }} className="text-xs font-semibold">
+              <Text style={{ color: p.accentText }} className="text-xs font-medium">
                 Copy code
               </Text>
             </Pressable>
@@ -105,12 +106,12 @@ export default function AccessCodeGeneratedScreen() {
 
         {/* Invitation URL */}
         <Card className="gap-3">
-          <Text style={{ color: p.muted }} className="text-[11px] font-semibold uppercase tracking-wider">
+          <Text style={{ color: p.muted }} className="text-xs font-medium">
             Invitation URL
           </Text>
           <View
             style={{ backgroundColor: p.surfaceAlt, borderColor: p.border }}
-            className="rounded-xl border px-3 py-2.5"
+            className="rounded-lg border px-3 py-2"
           >
             <Text style={{ color: p.ink }} className="text-xs" selectable>
               {url}
@@ -121,19 +122,19 @@ export default function AccessCodeGeneratedScreen() {
             variant="outline"
             onPress={() =>
               void copyOrShare(url).then((ok) =>
-                showToast(ok ? "success" : "info", ok ? "Invitation URL copied / shared" : url),
+                showToast(ok ? "success" : "info", ok ? "Invitation URL copied" : url),
               )
             }
           />
         </Card>
 
         {/* Permissions Granted */}
-        <Card className="gap-2.5">
+        <Card className="gap-3">
           <View className="flex-row items-center justify-between">
-            <Text style={{ color: p.ink }} className="text-sm font-bold">
+            <Text style={{ color: p.ink }} className="text-sm font-medium">
               Permissions granted
             </Text>
-            <Text style={{ color: p.muted }} className="text-xs font-semibold">
+            <Text style={[tabularStyle, { color: p.muted }]} className="text-xs font-medium">
               {features.length}
             </Text>
           </View>
@@ -146,11 +147,11 @@ export default function AccessCodeGeneratedScreen() {
 
         {/* Access Management */}
         <Card className="gap-3">
-          <Text style={{ color: p.ink }} className="text-sm font-bold">
+          <Text style={{ color: p.ink }} className="text-sm font-medium">
             Access management
           </Text>
-          <Text style={{ color: p.muted }} className="text-xs leading-4">
-            Revoking disables this code immediately and removes access for the assigned employee.
+          <Text style={{ color: p.secondary }} className="text-xs leading-5">
+            Revoking disables this code immediately and removes access for the assigned employee
           </Text>
           {params.id && isActive && (
             <Button
@@ -162,7 +163,7 @@ export default function AccessCodeGeneratedScreen() {
           )}
         </Card>
 
-        <Button title="Done · Back to owner access" onPress={() => router.back()} />
+        <Button title="Back to owner access" onPress={() => router.back()} />
       </View>
 
       <ConfirmDialog

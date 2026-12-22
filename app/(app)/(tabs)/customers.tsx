@@ -7,6 +7,7 @@ import { customerSchema } from "@/lib/validation";
 import { useAppStore } from "@/stores/app";
 import { useLocalCatalogStore } from "@/stores/localCatalog";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 import { formatCurrency, formatShortDate } from "@/lib/math";
 import { Bill, Customer, CustomerCategory } from "@/types/database";
 import { ScreenShell } from "@/components/ui/ScreenShell";
@@ -202,22 +203,22 @@ export default function CustomersScreen() {
   return (
     <ScreenShell
       title="Customers"
-      subtitle={`${customers.length} total customers`}
+      subtitle={`${customers.length} customers`}
       rightSlot={
         <Pressable
           onPress={openNew}
           style={{ backgroundColor: p.accentSoft }}
-          className="h-9 w-9 items-center justify-center rounded-xl"
+          className="h-9 w-9 items-center justify-center rounded-lg active:opacity-80"
         >
-          <Icon name="plus" size={16} color={p.accent} />
+          <Icon name="plus" size={16} color={p.accentText} />
         </Pressable>
       }
     >
-      <View className="gap-3.5">
+      <View className="gap-4">
         <Input
           value={search}
           onChangeText={setSearch}
-          placeholder="Search name or phone..."
+          placeholder="Search name or phone"
           leftIcon="search"
         />
 
@@ -230,9 +231,9 @@ export default function CustomersScreen() {
                 backgroundColor: selectedCatId === null ? p.accent : p.surface,
                 borderColor: selectedCatId === null ? p.accent : p.border,
               }}
-              className="rounded-full border px-3.5 py-1.5"
+              className="rounded-lg border px-3 py-2 active:opacity-80"
             >
-              <Text style={{ color: selectedCatId === null ? "#fff" : p.ink }} className="text-xs font-semibold">
+              <Text style={{ color: selectedCatId === null ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
                 All customers
               </Text>
             </Pressable>
@@ -246,9 +247,9 @@ export default function CustomersScreen() {
                     backgroundColor: active ? p.accent : p.surface,
                     borderColor: active ? p.accent : p.border,
                   }}
-                  className="rounded-full border px-3.5 py-1.5"
+                  className="rounded-lg border px-3 py-2 active:opacity-80"
                 >
-                  <Text style={{ color: active ? "#fff" : p.ink }} className="text-xs font-semibold">
+                  <Text style={{ color: active ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
                     {cat.name}
                   </Text>
                 </Pressable>
@@ -257,14 +258,14 @@ export default function CustomersScreen() {
           </View>
         </ScrollView>
 
-        <View className="flex-row items-center justify-between px-0.5">
-          <Text style={{ color: p.ink }} className="text-sm font-bold">
+        <View className="flex-row items-center justify-between px-1">
+          <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">
             Customer list ({filtered.length})
           </Text>
         </View>
 
         {isLoading ? (
-          <View className="gap-2.5">
+          <View className="gap-3">
             <SkeletonCard lines={1} />
             <SkeletonCard lines={1} />
             <SkeletonCard lines={1} />
@@ -272,12 +273,12 @@ export default function CustomersScreen() {
         ) : filtered.length === 0 ? (
           <EmptyState
             title="No customers found"
-            subtitle="Add your first customer or adjust the category filter."
+            subtitle="Add a customer or adjust the category filter"
             actionLabel="Add customer"
             onAction={openNew}
           />
         ) : (
-          <View className="gap-2.5">
+          <View className="gap-2">
             {filtered.map((c) => {
               const cats = getCustomerCats(c.id);
               const badgeCat = cats[0];
@@ -285,23 +286,23 @@ export default function CustomersScreen() {
                 <Pressable
                   key={c.id}
                   onPress={() => setDetailCustomer(c)}
-                  className="active:opacity-85"
+                  className="active:opacity-80"
                 >
-                  <Card className="p-3.5">
+                  <Card className="p-4">
                     <View className="flex-row items-center justify-between gap-2">
                       <View className="flex-1 flex-row items-center gap-3">
-                        <AvatarBadge name={c.full_name} size="md" tone="accent" />
+                        <AvatarBadge name={c.full_name} size="md" tone="auto" />
                         <View className="flex-1">
-                          <Text style={{ color: p.ink }} className="text-sm font-bold" numberOfLines={1}>
+                          <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>
                             {c.full_name}
                           </Text>
-                          <Text style={{ color: p.muted }} className="mt-0.5 text-[11px]">
+                          <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs">
                             Last visit: {formatShortDate(c.last_visit_at)} · {c.total_visits} visits
                           </Text>
                         </View>
                       </View>
                       <View className="shrink-0 items-end gap-1">
-                        <Text style={{ color: p.ink }} className="text-sm font-bold">
+                        <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">
                           {formatCurrency(c.total_spent, currency)}
                         </Text>
                         {badgeCat ? (
@@ -330,11 +331,11 @@ export default function CustomersScreen() {
       >
         <View className="gap-3 pb-4">
           {categories.length > 0 && (
-            <View className="gap-1.5">
-              <Text style={{ color: p.muted }} className="text-[11px] font-bold uppercase tracking-wider">
+            <View className="gap-2">
+              <Text style={{ color: p.secondary }} className="text-xs font-medium">
                 Auto-assigned categories
               </Text>
-              <View className="flex-row flex-wrap gap-1.5">
+              <View className="flex-row flex-wrap gap-2">
                 {categories.map((cat) => (
                   <Badge key={cat.id} label={cat.name} tone="neutral" />
                 ))}
@@ -346,10 +347,10 @@ export default function CustomersScreen() {
           <Input label="Email (optional)" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
           <Input label="Address" value={address} onChangeText={setAddress} placeholder="Street, City" />
           <Input label="Date of birth (YYYY-MM-DD)" value={dob} onChangeText={setDob} placeholder="1995-08-15" />
-          <Input label="Customer notes" value={notes} onChangeText={setNotes} multiline placeholder="Preferences, allergies, notes..." />
+          <Input label="Customer notes" value={notes} onChangeText={setNotes} multiline placeholder="Preferences, allergies, notes" />
 
           <View className="flex-row items-center justify-between gap-3 py-1">
-            <Text style={{ color: p.ink }} className="flex-1 text-sm font-medium">
+            <Text style={{ color: p.ink }} className="flex-1 text-sm">
               WhatsApp marketing consent
             </Text>
             <Switch value={consent} onValueChange={setConsent} trackColor={{ true: p.accent }} />
@@ -357,7 +358,7 @@ export default function CustomersScreen() {
 
           {editing && (
             <View className="flex-row items-center justify-between gap-3 py-1">
-              <Text style={{ color: p.danger }} className="flex-1 text-sm font-medium">
+              <Text style={{ color: p.danger }} className="flex-1 text-sm">
                 Opted out of promotions
               </Text>
               <Switch value={optedOut} onValueChange={setOptedOut} trackColor={{ true: p.danger }} />
@@ -377,15 +378,15 @@ export default function CustomersScreen() {
         {detailCustomer && (
           <View className="gap-4 pb-4">
             <View className="flex-row items-center gap-3">
-              <AvatarBadge name={detailCustomer.full_name} size="lg" tone="accent" />
+              <AvatarBadge name={detailCustomer.full_name} size="lg" tone="auto" />
               <View className="flex-1">
-                <Text style={{ color: p.ink }} className="text-lg font-bold">
+                <Text style={{ color: p.ink }} className="text-lg font-medium">
                   {detailCustomer.full_name}
                 </Text>
-                <Text style={{ color: p.muted }} className="text-xs">
+                <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
                   {detailCustomer.phone}
                 </Text>
-                <View className="mt-1.5 flex-row flex-wrap gap-1.5">
+                <View className="mt-2 flex-row flex-wrap gap-2">
                   {getCustomerCats(detailCustomer.id).map((cat) => (
                     <Badge key={cat.id} label={cat.name} tone="warning" />
                   ))}
@@ -395,14 +396,14 @@ export default function CustomersScreen() {
 
             <View className="flex-row gap-2">
               <Card className="min-w-0 flex-1 p-3">
-                <Text style={{ color: p.muted }} className="text-[11px]">Visits</Text>
-                <Text style={{ color: p.ink }} className="mt-0.5 text-lg font-bold">{detailCustomer.total_visits}</Text>
+                <Text style={{ color: p.muted }} className="text-xs">Visits</Text>
+                <Text style={[tabularStyle, { color: p.ink }]} className="mt-1 text-lg font-medium">{detailCustomer.total_visits}</Text>
               </Card>
               <Card className="min-w-0 flex-1 p-3">
-                <Text style={{ color: p.muted }} className="text-[11px]">Spent</Text>
+                <Text style={{ color: p.muted }} className="text-xs">Spent</Text>
                 <Text
-                  style={{ color: p.ink }}
-                  className="mt-0.5 text-lg font-bold"
+                  style={[tabularStyle, { color: p.ink }]}
+                  className="mt-1 text-lg font-medium"
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.55}
@@ -411,8 +412,8 @@ export default function CustomersScreen() {
                 </Text>
               </Card>
               <Card className="min-w-0 flex-1 p-3">
-                <Text style={{ color: p.muted }} className="text-[11px]">Last visit</Text>
-                <Text style={{ color: p.ink }} className="mt-0.5 text-xs font-bold" numberOfLines={2}>
+                <Text style={{ color: p.muted }} className="text-xs">Last visit</Text>
+                <Text style={[tabularStyle, { color: p.ink }]} className="mt-1 text-xs font-medium" numberOfLines={2}>
                   {formatShortDate(detailCustomer.last_visit_at)}
                 </Text>
               </Card>
@@ -420,38 +421,40 @@ export default function CustomersScreen() {
 
             <Card className="gap-2">
               <View className="flex-row items-center justify-between">
-                <Text style={{ color: p.ink }} className="text-sm font-bold">Contact</Text>
-                <Pressable onPress={() => openEdit(detailCustomer)}>
-                  <Text style={{ color: p.accent }} className="text-xs font-semibold">Edit</Text>
+                <Text style={{ color: p.ink }} className="text-sm font-medium">Contact</Text>
+                <Pressable onPress={() => openEdit(detailCustomer)} className="active:opacity-70">
+                  <Text style={{ color: p.accentText }} className="text-xs font-medium">Edit</Text>
                 </Pressable>
               </View>
               <View className="flex-row items-center justify-between gap-2">
                 <View className="min-w-0 flex-1 pr-1">
-                  <Text style={{ color: p.muted }} className="text-[11px]">Phone</Text>
-                  <Text style={{ color: p.ink }} className="text-xs font-semibold" numberOfLines={1}>{detailCustomer.phone}</Text>
+                  <Text style={{ color: p.muted }} className="text-xs">Phone</Text>
+                  <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium" numberOfLines={1}>{detailCustomer.phone}</Text>
                 </View>
                 <Pressable
                   hitSlop={6}
+                  className="flex-row items-center gap-1 active:opacity-70"
                   onPress={() => {
                     const digits = detailCustomer.phone.replace(/[^0-9]/g, "");
                     void Linking.openURL(`https://wa.me/${digits}`);
                   }}
                 >
-                  <Text style={{ color: p.accent }} className="text-xs font-semibold">WhatsApp →</Text>
+                  <Text style={{ color: p.accentText }} className="text-xs font-medium">WhatsApp</Text>
+                  <Icon name="chevronRight" size={14} color={p.accentText} />
                 </Pressable>
               </View>
               {!!detailCustomer.email && (
-                <Text style={{ color: p.muted }} className="text-xs">Email: {detailCustomer.email}</Text>
+                <Text style={{ color: p.secondary }} className="text-xs">Email: {detailCustomer.email}</Text>
               )}
               {!!detailCustomer.address && (
-                <Text style={{ color: p.muted }} className="text-xs">Address: {detailCustomer.address}</Text>
+                <Text style={{ color: p.secondary }} className="text-xs">Address: {detailCustomer.address}</Text>
               )}
             </Card>
 
-            <Card className="gap-2.5">
-              <Text style={{ color: p.ink }} className="text-sm font-bold">Visit history</Text>
+            <Card className="gap-3">
+              <Text style={{ color: p.ink }} className="text-sm font-medium">Visit history</Text>
               {customerBills.length === 0 ? (
-                <Text style={{ color: p.muted }} className="text-xs">No completed bills yet.</Text>
+                <Text style={{ color: p.muted }} className="text-xs">No completed bills yet</Text>
               ) : (
                 customerBills.map((b) => (
                   <Pressable
@@ -461,14 +464,14 @@ export default function CustomersScreen() {
                       router.push(`/(app)/invoice/${b.id}` as unknown as Href);
                     }}
                     style={{ borderBottomColor: p.border }}
-                    className="flex-row items-center justify-between border-b pb-2 last:border-b-0 last:pb-0"
+                    className="flex-row items-center justify-between border-b pb-2 last:border-b-0 last:pb-0 active:opacity-75"
                   >
                     <View>
-                      <Text style={{ color: p.ink }} className="text-xs font-semibold">{b.invoice_number}</Text>
-                      <Text style={{ color: p.muted }} className="text-[11px]">{formatShortDate(b.created_at)}</Text>
+                      <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">{b.invoice_number}</Text>
+                      <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">{formatShortDate(b.created_at)}</Text>
                     </View>
                     <View className="items-end gap-1">
-                      <Text style={{ color: p.ink }} className="text-xs font-bold">{formatCurrency(b.total_amount, currency)}</Text>
+                      <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">{formatCurrency(b.total_amount, currency)}</Text>
                       <Badge label={b.payment_status} tone={b.payment_status === "paid" ? "success" : "warning"} />
                     </View>
                   </Pressable>
@@ -478,8 +481,8 @@ export default function CustomersScreen() {
 
             {!!detailCustomer.notes && (
               <Card>
-                <Text style={{ color: p.ink }} className="text-xs font-bold">Customer notes</Text>
-                <Text style={{ color: p.muted }} className="mt-1 text-xs">{detailCustomer.notes}</Text>
+                <Text style={{ color: p.ink }} className="text-xs font-medium">Customer notes</Text>
+                <Text style={{ color: p.secondary }} className="mt-1 text-xs">{detailCustomer.notes}</Text>
               </Card>
             )}
           </View>

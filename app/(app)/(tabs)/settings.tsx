@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { Href, router } from "expo-router";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Alert, Platform, Pressable, Text, View } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import { supabase } from "@/lib/supabase";
 import { salonSettingsSchema } from "@/lib/validation";
 import { useAuthStore } from "@/stores/auth";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 import { Salon } from "@/types/database";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { Card } from "@/components/ui/Card";
@@ -14,6 +18,7 @@ import { Input } from "@/components/ui/Input";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
 import { Icon } from "@/components/ui/Icon";
 import { ModalSheet } from "@/components/ui/ModalSheet";
+import { createLocalBackup, restoreLocalBackup, validateLocalBackup } from "@/lib/localBackup";
 
 export default function SettingsScreen() {
   const session = useAuthStore((s) => s.session);
@@ -41,6 +46,9 @@ export default function SettingsScreen() {
   const [phone, setPhone] = useState(activeSalon?.phone ?? "");
   const [address, setAddress] = useState(activeSalon?.address ?? "");
   const [gstNumber, setGstNumber] = useState(activeSalon?.gst_number ?? "");
+  const [upiId, setUpiId] = useState(activeSalon?.upi_id ?? "");
+  const [counterName, setCounterName] = useState(activeSalon?.counter_name ?? "");
+  const [businessLogoUrl, setBusinessLogoUrl] = useState(activeSalon?.business_logo_url ?? "");
   const [taxRate, setTaxRate] = useState(String(activeSalon?.default_tax_rate ?? 18));
   const [radius, setRadius] = useState(String(activeSalon?.geofence_radius_m ?? 50));
   const [saving, setSaving] = useState(false);
@@ -54,11 +62,74 @@ export default function SettingsScreen() {
   }
 
   async function toggleTheme() {
-    setTheme("light");
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
     if (session) {
-      await supabase.from("profiles").update({ preferred_theme: "light" }).eq("id", session.user.id);
+      await supabase.from("profiles").update({ preferred_theme: next }).eq("id", session.user.id);
     }
-    showToast("info", "Light theme is active across all pages");
+    showToast("info", `${next === "dark" ? "Dark" : "Light"} theme is active across all pages`);
+  }
+
+  async function exportLocalBackup() {
+    try {
+      const contents = await createLocalBackup();
+      const filename = `salon-local-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      if (Platform.OS === "web") {
+        const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast("success", "Local backup downloaded.");
+        return;
+      }
+      const file = new File(Paths.cache, filename);
+      file.write(contents);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(file.uri, { mimeType: "application/json" });
+      } else {
+        showToast("success", `Backup saved to ${file.uri}`);
+      }
+    } catch (error) {
+      showToast("error", error instanceof Error ? error.message : "Could not export local backup.");
+    }
+  }
+
+  async function pickLocalBackup() {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["application/json", "text/json"],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || !result.assets[0]) return;
+      const contents = await new File(result.assets[0].uri).text();
+      validateLocalBackup(contents);
+      const confirm = () => {
+        void restoreLocalBackup(contents)
+          .then(() => showToast("success", "Local backup restored."))
+          .catch((error: unknown) =>
+            showToast("error", error instanceof Error ? error.message : "Could not restore local backup."),
+          );
+      };
+      if (Platform.OS === "web") {
+        if (window.confirm("Restore this backup? This replaces all locally stored salon, billing, and inventory data on this device.")) {
+          confirm();
+        }
+        return;
+      }
+      Alert.alert(
+        "Replace local data?",
+        "This replaces all locally stored salon, billing, and inventory data on this device. Cloud salon data is not affected.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Restore backup", style: "destructive", onPress: confirm },
+        ],
+      );
+    } catch (error) {
+      showToast("error", error instanceof Error ? error.message : "Could not restore local backup.");
+    }
   }
 
   async function saveSalonSettings() {
@@ -69,6 +140,9 @@ export default function SettingsScreen() {
       email: activeSalon.email,
       address,
       gst_number: gstNumber,
+      upi_id: upiId,
+      counter_name: counterName,
+      business_logo_url: businessLogoUrl,
       currency: activeSalon.currency,
       default_tax_rate: taxRate,
       geofence_radius_m: radius,
@@ -146,18 +220,18 @@ export default function SettingsScreen() {
         style={{
           borderBottomColor: p.border,
         }}
-        className="flex-row items-center justify-between border-b py-3.5 last:border-b-0 active:opacity-70"
+        className="flex-row items-center justify-between border-b py-3 last:border-b-0 active:opacity-70"
       >
         <Text style={{ color: danger ? p.danger : p.ink }} className="min-w-0 flex-1 pr-2 text-sm font-medium">
           {label}
         </Text>
         <View className="shrink-0 flex-row items-center gap-2">
           {!!value && (
-            <Text style={{ color: p.muted }} className="text-xs font-medium">
+            <Text style={[tabularStyle, { color: p.muted }]} className="text-xs font-medium">
               {value}
             </Text>
           )}
-          <Icon name="chevronRight" size={13} color={p.muted} />
+          <Icon name="chevronRight" size={14} color={p.muted} />
         </View>
       </Pressable>
     );
@@ -168,15 +242,15 @@ export default function SettingsScreen() {
       <View className="gap-4">
         {/* Salon Profile Header Card */}
         {activeSalon && (
-          <Pressable onPress={() => canEditSalon && setEditSheet("details")}>
-            <Card className="flex-row items-center justify-between p-3.5">
+          <Pressable onPress={() => canEditSalon && setEditSheet("details")} className="active:opacity-80">
+            <Card className="flex-row items-center justify-between p-4">
               <View className="flex-1 flex-row items-center gap-3">
-                <AvatarBadge name={activeSalon.name} size="md" tone="accent" />
+                <AvatarBadge name={activeSalon.name} size="md" tone="neutral" />
                 <View className="flex-1">
-                  <Text style={{ color: p.ink }} className="text-sm font-bold">
+                  <Text style={{ color: p.ink }} className="text-sm font-medium">
                     {activeSalon.name}
                   </Text>
-                  <Text style={{ color: p.muted }} className="mt-0.5 text-xs">
+                  <Text style={{ color: p.muted }} className="mt-1 text-xs">
                     Salon profile and business details
                   </Text>
                 </View>
@@ -189,7 +263,7 @@ export default function SettingsScreen() {
         {/* SALON */}
         {canEditSalon && (
           <Card className="px-4 py-1">
-            <Text style={{ color: p.muted }} className="pt-2.5 text-[10px] font-bold uppercase tracking-widest">
+            <Text style={{ color: p.muted }} className="pt-3 text-xs font-medium">
               Salon
             </Text>
             <RowItem label="Salon details" onPress={() => setEditSheet("details")} />
@@ -200,7 +274,7 @@ export default function SettingsScreen() {
 
         {/* PREFERENCES */}
         <Card className="px-4 py-1">
-          <Text style={{ color: p.muted }} className="pt-2.5 text-[10px] font-bold uppercase tracking-widest">
+          <Text style={{ color: p.muted }} className="pt-3 text-xs font-medium">
             Preferences
           </Text>
           <RowItem
@@ -215,9 +289,22 @@ export default function SettingsScreen() {
           />
         </Card>
 
+        {!activeSalon && (
+          <Card className="px-4 py-1">
+            <Text style={{ color: p.muted }} className="pt-3 text-xs font-medium">
+              Local data backup
+            </Text>
+            <RowItem label="Export local backup" onPress={() => void exportLocalBackup()} />
+            <RowItem label="Restore local backup" onPress={() => void pickLocalBackup()} danger />
+            <Text style={{ color: p.muted }} className="pb-3 text-xs">
+              Includes customer, billing, service, and inventory records stored on this device
+            </Text>
+          </Card>
+        )}
+
         {/* ACCOUNT */}
         <Card className="px-4 py-1">
-          <Text style={{ color: p.muted }} className="pt-2.5 text-[10px] font-bold uppercase tracking-widest">
+          <Text style={{ color: p.muted }} className="pt-3 text-xs font-medium">
             Account
           </Text>
           {activeRole === "salon_owner" && (
@@ -241,6 +328,9 @@ export default function SettingsScreen() {
           <Input label="Salon name" required value={name} onChangeText={setName} />
           <Input label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
           <Input label="Address" value={address} onChangeText={setAddress} multiline />
+          <Input label="UPI ID" value={upiId} onChangeText={setUpiId} autoCapitalize="none" maxLength={100} />
+          <Input label="Counter name" value={counterName} onChangeText={setCounterName} maxLength={80} />
+          <Input label="Business logo URL" value={businessLogoUrl} onChangeText={setBusinessLogoUrl} autoCapitalize="none" maxLength={500} />
           <Button title="Save changes" onPress={() => void saveSalonSettings()} loading={saving} />
         </View>
       </ModalSheet>

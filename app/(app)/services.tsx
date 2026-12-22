@@ -8,6 +8,7 @@ import { parseServicesFileContent, SAMPLE_SERVICES_CSV } from "@/lib/serviceImpo
 import { useAppStore } from "@/stores/app";
 import { useLocalCatalogStore } from "@/stores/localCatalog";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 import { formatCurrency } from "@/lib/math";
 import { Service, ServiceCategory } from "@/types/database";
 import { ScreenShell } from "@/components/ui/ScreenShell";
@@ -331,22 +332,22 @@ export default function ServicesScreen() {
   return (
     <ScreenShell
       title="Services & pricing"
-      subtitle="Manage catalog & combo packages"
+      subtitle="Catalog & combo packages"
       showBack
       rightSlot={
         canManage ? (
           <View className="flex-row items-center gap-2">
-            <Button title="Upload" variant="secondary" size="sm" onPress={() => setUploadModal(true)} />
-            <Button title="+ Add" size="sm" onPress={openNewService} />
+            <Button title="Import" variant="secondary" size="sm" onPress={() => setUploadModal(true)} />
+            <Button title="Add" size="sm" onPress={openNewService} />
           </View>
         ) : undefined
       }
     >
-      <View className="gap-3.5">
+      <View className="gap-4">
         <Input
           value={search}
           onChangeText={setSearch}
-          placeholder="Search services..."
+          placeholder="Search services"
           leftIcon="search"
         />
 
@@ -361,9 +362,9 @@ export default function ServicesScreen() {
                 backgroundColor: !selectedCat && !comboOnly ? p.accent : p.surface,
                 borderColor: !selectedCat && !comboOnly ? p.accent : p.border,
               }}
-              className="rounded-full border px-3.5 py-1.5"
+              className="rounded-lg border px-3 py-2 active:opacity-80"
             >
-              <Text style={{ color: !selectedCat && !comboOnly ? "#fff" : p.ink }} className="text-xs font-semibold">
+              <Text style={{ color: !selectedCat && !comboOnly ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
                 All
               </Text>
             </Pressable>
@@ -380,9 +381,9 @@ export default function ServicesScreen() {
                     backgroundColor: active ? p.accent : p.surface,
                     borderColor: active ? p.accent : p.border,
                   }}
-                  className="rounded-full border px-3.5 py-1.5"
+                  className="rounded-lg border px-3 py-2 active:opacity-80"
                 >
-                  <Text style={{ color: active ? "#fff" : p.ink }} className="text-xs font-semibold">
+                  <Text style={{ color: active ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
                     {cat.name}
                   </Text>
                 </Pressable>
@@ -397,9 +398,9 @@ export default function ServicesScreen() {
                 backgroundColor: comboOnly ? p.accent : p.surface,
                 borderColor: comboOnly ? p.accent : p.border,
               }}
-              className="rounded-full border px-3.5 py-1.5"
+              className="rounded-lg border px-3 py-2 active:opacity-80"
             >
-              <Text style={{ color: comboOnly ? "#fff" : p.ink }} className="text-xs font-semibold">
+              <Text style={{ color: comboOnly ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
                 Combos
               </Text>
             </Pressable>
@@ -407,9 +408,9 @@ export default function ServicesScreen() {
               <Pressable
                 onPress={() => setCatModal(true)}
                 style={{ backgroundColor: p.accentSoft }}
-                className="rounded-full px-3.5 py-1.5"
+                className="rounded-lg px-3 py-2 active:opacity-80"
               >
-                <Text style={{ color: p.accent }} className="text-xs font-semibold">
+                <Text style={{ color: p.accentText }} className="text-xs font-medium">
                   + Category
                 </Text>
               </Pressable>
@@ -417,75 +418,75 @@ export default function ServicesScreen() {
           </View>
         </ScrollView>
 
-        <View className="flex-row items-center justify-between px-0.5">
-          <Text style={{ color: p.ink }} className="text-sm font-bold">
+        <View className="flex-row items-center justify-between px-1">
+          <Text style={{ color: p.ink }} className="text-sm font-medium">
             Active services
           </Text>
-          <Text style={{ color: p.muted }} className="text-xs font-semibold">
+          <Text style={[tabularStyle, { color: p.muted }]} className="text-xs font-medium">
             {filtered.length} total
           </Text>
         </View>
 
         {isLoading ? (
-          <View className="gap-2.5">
+          <View className="gap-3">
             <SkeletonCard lines={1} />
             <SkeletonCard lines={1} />
           </View>
         ) : filtered.length === 0 ? (
-          <View className="gap-2.5">
+          <View className="gap-3">
             <EmptyState
               title="No services found"
-              subtitle="Add services manually or upload a CSV / JSON file from your earlier list."
-              actionLabel={canManage ? "Add first service" : undefined}
+              subtitle="Add services manually or import a CSV or JSON file"
+              actionLabel={canManage ? "Add service" : undefined}
               onAction={canManage ? openNewService : undefined}
             />
             {canManage && (
               <Button
-                title="Upload CSV / JSON file"
+                title="Import CSV or JSON"
                 variant="secondary"
                 onPress={() => setUploadModal(true)}
               />
             )}
           </View>
         ) : (
-          <View className="gap-2.5">
+          <View className="gap-2">
             {filtered.map((svc) => (
-              <Card key={svc.id} className="p-3.5">
+              <Card key={svc.id} className="p-4">
                 <View className="flex-row items-center justify-between gap-2">
                   <View className="flex-1 flex-row items-center gap-3">
                     <View
                       style={{ backgroundColor: p.surfaceAlt }}
-                      className="h-9 w-9 items-center justify-center rounded-xl"
+                      className="h-9 w-9 items-center justify-center rounded-lg"
                     >
-                      <Icon name="sparkles" size={14} color={p.accent} />
+                      <Icon name="sparkles" size={16} color={p.secondary} />
                     </View>
                     <View className="flex-1">
-                      <View className="flex-row items-center gap-1.5">
-                        <Text style={{ color: p.ink }} className="shrink text-sm font-bold" numberOfLines={1}>
+                      <View className="flex-row items-center gap-2">
+                        <Text style={{ color: p.ink }} className="shrink text-sm font-medium" numberOfLines={1}>
                           {svc.name}
                         </Text>
                         {svc.is_combo && <Badge label="Combo" tone="accent" />}
                         {!svc.is_active && <Badge label="Off" tone="danger" />}
                       </View>
-                      <Text style={{ color: p.muted }} className="mt-0.5 text-[11px]">
+                      <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs">
                         {svc.duration_minutes} min · Tax {svc.tax_rate}%
                       </Text>
                     </View>
                   </View>
 
                   <View className="shrink-0 items-end gap-1">
-                    <Text style={{ color: p.ink }} className="text-sm font-bold">
+                    <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">
                       {formatCurrency(svc.price, currency)}
                     </Text>
                     {canManage && (
-                      <View className="flex-row gap-2">
-                        <Pressable onPress={() => openEditService(svc)}>
-                          <Text style={{ color: p.accent }} className="text-[11px] font-semibold">
+                      <View className="flex-row gap-3">
+                        <Pressable onPress={() => openEditService(svc)} className="active:opacity-70">
+                          <Text style={{ color: p.accentText }} className="text-xs font-medium">
                             Edit
                           </Text>
                         </Pressable>
-                        <Pressable onPress={() => void toggleActive(svc)}>
-                          <Text style={{ color: p.muted }} className="text-[11px] font-semibold">
+                        <Pressable onPress={() => void toggleActive(svc)} className="active:opacity-70">
+                          <Text style={{ color: p.muted }} className="text-xs font-medium">
                             {svc.is_active ? "Disable" : "Enable"}
                           </Text>
                         </Pressable>
@@ -508,17 +509,17 @@ export default function ServicesScreen() {
 
       <ModalSheet
         visible={uploadModal}
-        title="Upload services file"
+        title="Import services"
         onClose={() => setUploadModal(false)}
       >
-        <View className="gap-3.5 pb-4">
-          <Text style={{ color: p.muted }} className="text-xs leading-5">
-            Import an existing CSV, TSV, or JSON list. Billing, Dashboard, and Service filters update automatically.
+        <View className="gap-3 pb-4">
+          <Text style={{ color: p.secondary }} className="text-xs leading-5">
+            Import an existing CSV, TSV, or JSON list. Billing and dashboard update automatically
           </Text>
 
           <View className="flex-row gap-2">
             <Button
-              title={uploadFileName ? `Selected: ${uploadFileName}` : "Choose CSV / JSON file"}
+              title={uploadFileName ? `Selected: ${uploadFileName}` : "Choose CSV / JSON"}
               variant="secondary"
               onPress={pickWebFile}
               className="flex-1"
@@ -546,11 +547,11 @@ export default function ServicesScreen() {
                 </Text>
               ) : (
                 <>
-                  <Text style={{ color: p.ink }} className="text-xs font-bold">
+                  <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">
                     Ready to import {uploadPreview.rows.length} services
                     {uploadPreview.skipped > 0 ? ` (${uploadPreview.skipped} skipped)` : ""}
                   </Text>
-                  <Text style={{ color: p.muted }} className="text-[11px]" numberOfLines={2}>
+                  <Text style={[tabularStyle, { color: p.muted }]} className="text-xs" numberOfLines={2}>
                     {uploadPreview.rows
                       .slice(0, 4)
                       .map((r) => `${r.name} (${formatCurrency(r.price, currency)})`)
@@ -577,12 +578,12 @@ export default function ServicesScreen() {
       {/* Screen 23: Add Service & Combo */}
       <ModalSheet
         visible={svcModal}
-        title={editing ? "Edit service / combo" : "Add service & combo"}
+        title={editing ? "Edit service" : "Add service"}
         onClose={() => setSvcModal(false)}
       >
-        <View className="gap-3.5 pb-4">
+        <View className="gap-3 pb-4">
           {/* Segmented Toggle: Single service | Combo package */}
-          <View style={{ backgroundColor: p.surfaceAlt }} className="flex-row rounded-xl p-1">
+          <View style={{ backgroundColor: p.surfaceAlt }} className="flex-row rounded-lg p-1">
             {[
               { label: "Single service", value: false },
               { label: "Combo package", value: true },
@@ -591,11 +592,11 @@ export default function ServicesScreen() {
                 key={opt.label}
                 onPress={() => setIsCombo(opt.value)}
                 style={{ backgroundColor: isCombo === opt.value ? p.surface : "transparent" }}
-                className="flex-1 rounded-lg py-2"
+                className="flex-1 rounded-md py-2 active:opacity-80"
               >
                 <Text
-                  style={{ color: isCombo === opt.value ? p.accent : p.muted }}
-                  className="text-center text-xs font-semibold"
+                  style={{ color: isCombo === opt.value ? p.ink : p.muted }}
+                  className="text-center text-xs font-medium"
                 >
                   {opt.label}
                 </Text>
@@ -612,8 +613,8 @@ export default function ServicesScreen() {
           />
 
           {categories.length > 0 && (
-            <View className="gap-1.5">
-              <Text style={{ color: p.muted }} className="text-[11px] font-bold uppercase tracking-wider">
+            <View className="gap-2">
+              <Text style={{ color: p.secondary }} className="text-xs font-medium">
                 Category
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -628,9 +629,9 @@ export default function ServicesScreen() {
                           backgroundColor: active ? p.accentSoft : p.surface,
                           borderColor: active ? p.accent : p.border,
                         }}
-                        className="rounded-full border px-3 py-1.5"
+                        className="rounded-lg border px-3 py-2 active:opacity-80"
                       >
-                        <Text style={{ color: active ? p.accent : p.ink }} className="text-xs font-semibold">
+                        <Text style={{ color: active ? p.accentText : p.ink }} className="text-xs font-medium">
                           {cat.name}
                         </Text>
                       </Pressable>
@@ -671,7 +672,7 @@ export default function ServicesScreen() {
 
           {isCombo && singleServices.length > 0 && (
             <View className="gap-2">
-              <Text style={{ color: p.muted }} className="text-[11px] font-bold uppercase tracking-wider">
+              <Text style={[tabularStyle, { color: p.secondary }]} className="text-xs font-medium">
                 Combo includes ({comboIds.length})
               </Text>
               {singleServices.map((s) => {
@@ -688,9 +689,9 @@ export default function ServicesScreen() {
                       backgroundColor: checked ? p.accentSoft : p.surface,
                       borderColor: checked ? p.accent : p.border,
                     }}
-                    className="flex-row items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                    className="flex-row items-center justify-between gap-2 rounded-lg border px-3 py-2 active:opacity-80"
                   >
-                    <Text style={{ color: p.ink }} className="flex-1 pr-1 text-xs font-semibold">
+                    <Text style={[tabularStyle, { color: p.ink }]} className="flex-1 pr-1 text-xs font-medium">
                       {s.name} · {formatCurrency(s.price, currency)}
                     </Text>
                     <Switch
@@ -710,7 +711,7 @@ export default function ServicesScreen() {
 
           <Input label="Description" value={description} onChangeText={setDescription} placeholder="Optional notes" multiline />
 
-          <Button title="Save service / combo" onPress={() => void saveService()} loading={saving} />
+          <Button title="Save service" onPress={() => void saveService()} loading={saving} />
         </View>
       </ModalSheet>
     </ScreenShell>

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
+import { seriesPalette, tabularStyle } from "@/theme/tokens";
 import { formatShortDate } from "@/lib/math";
 import { Campaign, CustomerCategory, RecallReminder, ReminderSetting } from "@/types/database";
 import { ScreenShell } from "@/components/ui/ScreenShell";
@@ -143,59 +144,83 @@ export default function MarketingScreen() {
   return (
     <ScreenShell title="WhatsApp marketing" subtitle={activeSalon?.name} showBack>
       <View className="gap-4">
-        <View className="flex-row gap-2.5">
+        <View className="flex-row gap-3">
           <StatCard label="Messages sent" value={String(totalSent)} hint={`${campaigns.length} campaigns`} />
           <StatCard label="Delivered" value={deliveryRate} hint={`${totalDelivered} delivered`} tone="success" />
         </View>
 
-        <Button title="+ Create campaign" size="lg" onPress={() => setCampModal(true)} />
+        <Button title="Create campaign" size="lg" onPress={() => setCampModal(true)} />
 
         {/* Recent Campaigns */}
-        <View className="gap-2.5">
-          <Text style={{ color: p.ink }} className="px-0.5 text-sm font-bold">
+        <View className="gap-2">
+          <Text style={{ color: p.ink }} className="px-1 text-sm font-medium">
             Recent campaigns
           </Text>
           {campaigns.length === 0 ? (
             <Card>
               <Text style={{ color: p.muted }} className="text-xs">
-                No campaigns sent yet. Tap &quot;+ Create campaign&quot; to reach consented customers.
+                No campaigns sent yet
               </Text>
             </Card>
           ) : (
-            campaigns.map((c) => (
-              <Card key={c.id} className="flex-row items-center justify-between gap-2 p-3.5">
-                <View className="min-w-0 flex-1 pr-1">
-                  <Text style={{ color: p.ink }} className="text-sm font-bold" numberOfLines={1}>{c.title}</Text>
-                  <Text style={{ color: p.muted }} className="mt-0.5 text-[11px] capitalize">
-                    {c.target_scope} · {c.sent_count} sent · {c.delivered_count} delivered
-                  </Text>
-                </View>
-                <Badge label={c.status} tone={c.status === "completed" ? "success" : "accent"} />
-              </Card>
-            ))
+            campaigns.map((c) => {
+              const typeColor =
+                c.campaign_type === "birthday"
+                  ? seriesPalette[4]!
+                  : c.campaign_type === "festival"
+                    ? seriesPalette[3]!
+                    : seriesPalette[5]!;
+              return (
+                <Card
+                  key={c.id}
+                  style={{ borderLeftColor: typeColor.main, borderLeftWidth: 3 }}
+                  className="gap-2 p-4"
+                >
+                  <View className="flex-row items-center justify-between gap-2">
+                    <View className="min-w-0 flex-1 pr-1">
+                      <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>{c.title}</Text>
+                      <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs capitalize">
+                        {c.target_scope} · {c.sent_count} sent · {c.delivered_count} delivered
+                      </Text>
+                    </View>
+                    <Badge
+                      label={c.status}
+                      tone={c.status === "completed" ? "success" : c.campaign_type === "birthday" ? "plum" : c.campaign_type === "festival" ? "warning" : "teal"}
+                    />
+                  </View>
+                  {!!c.message_body && (
+                    <View style={{ backgroundColor: typeColor.soft }} className="rounded-lg px-3 py-2">
+                      <Text style={{ color: typeColor.ink }} className="text-xs leading-4" numberOfLines={2}>
+                        {c.message_body}
+                      </Text>
+                    </View>
+                  )}
+                </Card>
+              );
+            })
           )}
         </View>
 
         {/* Service Reminders */}
         <Card className="gap-3">
           <View className="flex-row items-center justify-between">
-            <Text style={{ color: p.ink }} className="text-sm font-bold">
+            <Text style={{ color: p.ink }} className="text-sm font-medium">
               Service reminders
             </Text>
-            <Pressable onPress={() => setRuleModal(true)}>
-              <Text style={{ color: p.accent }} className="text-xs font-semibold">
+            <Pressable onPress={() => setRuleModal(true)} className="active:opacity-70">
+              <Text style={{ color: p.accentText }} className="text-xs font-medium">
                 + Add rule
               </Text>
             </Pressable>
           </View>
 
-          <Text style={{ color: p.muted }} className="text-xs">
+          <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
             Upcoming recalls: {reminders.filter((r) => r.status === "pending").length} customers
           </Text>
 
           {rules.map((r) => (
             <View key={r.id} className="flex-row items-center justify-between gap-2">
-              <Text style={{ color: p.ink }} className="min-w-0 flex-1 pr-1 text-xs font-semibold" numberOfLines={1}>
+              <Text style={{ color: p.ink }} className="min-w-0 flex-1 pr-1 text-xs font-medium" numberOfLines={1}>
                 {r.service_keyword || "Service"} recall
               </Text>
               <Badge label={`Every ${r.reminder_days} days`} tone="success" />
@@ -205,10 +230,10 @@ export default function MarketingScreen() {
           {reminders.slice(0, 5).map((rem) => (
             <View key={rem.id} style={{ borderTopColor: p.border }} className="flex-row items-center justify-between gap-2 border-t pt-2">
               <View className="min-w-0 flex-1 pr-1">
-                <Text style={{ color: p.ink }} className="text-xs font-semibold" numberOfLines={1}>
+                <Text style={{ color: p.ink }} className="text-xs font-medium" numberOfLines={1}>
                   {rem.customers?.full_name ?? "Customer"} · {rem.service_name}
                 </Text>
-                <Text style={{ color: p.muted }} className="text-[11px]">Due {formatShortDate(rem.due_date)}</Text>
+                <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">Due {formatShortDate(rem.due_date)}</Text>
               </View>
               <Badge label={rem.status} tone={rem.status === "sent" ? "success" : "warning"} />
             </View>
@@ -218,7 +243,7 @@ export default function MarketingScreen() {
 
       {/* Screen 25: WhatsApp Campaign Modal */}
       <ModalSheet visible={campModal} title="WhatsApp campaign" onClose={() => setCampModal(false)}>
-        <View className="gap-3.5 pb-4">
+        <View className="gap-3 pb-4">
           <Input label="Campaign name" required value={title} onChangeText={setTitle} placeholder="e.g. December offers" />
           <View className="flex-row gap-2">
             {(["promotional", "birthday", "festival"] as const).map((ct) => (
@@ -226,9 +251,9 @@ export default function MarketingScreen() {
                 key={ct}
                 onPress={() => setCampType(ct)}
                 style={{ backgroundColor: campType === ct ? p.accent : p.surfaceAlt }}
-                className="flex-1 rounded-lg py-2"
+                className="flex-1 rounded-lg py-2 active:opacity-80"
               >
-                <Text style={{ color: campType === ct ? "#fff" : p.ink }} className="text-center text-xs font-semibold capitalize">
+                <Text style={{ color: campType === ct ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
                   {ct}
                 </Text>
               </Pressable>
@@ -239,7 +264,7 @@ export default function MarketingScreen() {
           <Input label="Poster URL (optional)" value={posterUrl} onChangeText={setPosterUrl} placeholder="https://..." />
 
           <View className="gap-2">
-            <Text style={{ color: p.muted }} className="text-[11px] font-bold uppercase tracking-wider">
+            <Text style={{ color: p.secondary }} className="text-xs font-medium">
               Target audience
             </Text>
             <View className="flex-row gap-2">
@@ -251,9 +276,9 @@ export default function MarketingScreen() {
                     backgroundColor: scope === sc ? p.accentSoft : p.surface,
                     borderColor: scope === sc ? p.accent : p.border,
                   }}
-                  className="flex-1 rounded-xl border py-2"
+                  className="flex-1 rounded-lg border py-2 active:opacity-80"
                 >
-                  <Text style={{ color: scope === sc ? p.accent : p.ink }} className="text-center text-xs font-semibold">
+                  <Text style={{ color: scope === sc ? p.accentText : p.ink }} className="text-center text-xs font-medium">
                     {sc === "all" ? "All customers" : "By category"}
                   </Text>
                 </Pressable>
@@ -270,9 +295,9 @@ export default function MarketingScreen() {
                         backgroundColor: catId === cat.id ? p.accentSoft : p.surface,
                         borderColor: catId === cat.id ? p.accent : p.border,
                       }}
-                      className="rounded-full border px-3 py-1.5"
+                      className="rounded-lg border px-3 py-2 active:opacity-80"
                     >
-                      <Text style={{ color: p.ink }} className="text-xs font-semibold">{cat.name}</Text>
+                      <Text style={{ color: catId === cat.id ? p.accentText : p.ink }} className="text-xs font-medium">{cat.name}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -285,7 +310,7 @@ export default function MarketingScreen() {
       </ModalSheet>
 
       <ModalSheet visible={ruleModal} title="Add recall reminder rule" onClose={() => setRuleModal(false)}>
-        <View className="gap-3.5 pb-4">
+        <View className="gap-3 pb-4">
           <Input label="Service keyword" required value={keyword} onChangeText={setKeyword} placeholder="e.g. Haircut, Facial, De-Tan" />
           <Input label="Remind after (days)" value={days} onChangeText={setDays} keyboardType="number-pad" />
           <Button title="Save recall rule" onPress={() => void saveRecallRule()} disabled={!keyword.trim()} />

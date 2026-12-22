@@ -30,7 +30,7 @@ export function ScreenShell({
   const isTablet = width >= 768;
 
   const content = (
-    <View className={isTablet ? "mx-auto w-full max-w-5xl px-6 pb-10" : "w-full px-4 pb-10"}>
+    <View className={isTablet ? "mx-auto w-full max-w-5xl px-6 pb-12" : "w-full px-4 pb-12"}>
       {children}
     </View>
   );
@@ -39,9 +39,9 @@ export function ScreenShell({
     <SafeAreaView style={{ flex: 1, backgroundColor: p.bg }} edges={["top"]}>
       <View
         style={{ backgroundColor: p.bg, borderBottomColor: p.border }}
-        className={`flex-row items-center justify-between border-b py-3 ${isTablet ? "px-8" : "px-4"}`}
+        className={`min-h-14 flex-row items-center justify-between border-b py-3 ${isTablet ? "px-6" : "px-4"}`}
       >
-        <View className="flex-1 flex-row items-center gap-2.5 pr-2">
+        <View className="flex-1 flex-row items-center gap-3 pr-2">
           {showBack && (
             <Pressable
               onPress={onBack ?? (() => router.back())}
@@ -52,13 +52,13 @@ export function ScreenShell({
                 borderColor: p.border,
                 borderWidth: 1,
               }}
-              className="h-9 w-9 items-center justify-center rounded-xl active:opacity-75"
+              className="h-9 w-9 items-center justify-center rounded-lg active:opacity-75"
             >
               <Icon name="chevronLeft" size={16} color={p.ink} />
             </Pressable>
           )}
           <View className="flex-1">
-            <Text style={{ color: p.ink }} className="text-[19px] font-bold tracking-tight" numberOfLines={1}>
+            <Text style={{ color: p.ink, fontWeight: "500" }} className="text-lg" numberOfLines={1}>
               {title}
             </Text>
             {!!(subtitle !== undefined ? subtitle : activeSalon?.name) && (
@@ -68,7 +68,7 @@ export function ScreenShell({
             )}
           </View>
         </View>
-        {rightSlot ? <View className="shrink-0">{rightSlot}</View> : null}
+        {rightSlot}
       </View>
 
       <KeyboardAvoidingView
@@ -76,16 +76,11 @@ export function ScreenShell({
         className="flex-1"
       >
         {scroll ? (
-          <ScrollView
-            className="flex-1 pt-3.5"
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            showsVerticalScrollIndicator={false}
-          >
+          <ScrollView className="flex-1 pt-4" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {content}
           </ScrollView>
         ) : (
-          <View className="flex-1 pt-3.5">{content}</View>
+          <View className="flex-1 pt-4">{content}</View>
         )}
       </KeyboardAvoidingView>
     </SafeAreaView>

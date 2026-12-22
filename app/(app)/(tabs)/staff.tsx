@@ -6,6 +6,7 @@ import { staffInviteSchema } from "@/lib/validation";
 import { useAuthStore } from "@/stores/auth";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 import { formatCurrency, haversineMeters } from "@/lib/math";
 import { AttendanceRecord, LeaveRequest, SalonRole, StaffProfile } from "@/types/database";
 import { ScreenShell } from "@/components/ui/ScreenShell";
@@ -220,26 +221,26 @@ export default function StaffScreen() {
       subtitle={activeSalon?.name}
       rightSlot={
         canManageStaff ? (
-          <Button title="+ Staff" size="sm" onPress={() => setInviteOpen(true)} />
+          <Button title="Add staff" size="sm" onPress={() => setInviteOpen(true)} />
         ) : undefined
       }
     >
       <View className="gap-4">
         {/* YOUR ATTENDANCE Card */}
         <Card className="gap-3">
-          <Text style={{ color: p.muted }} className="text-[10px] font-bold uppercase tracking-widest">
+          <Text style={{ color: p.muted }} className="text-xs font-medium">
             Your attendance
           </Text>
           <View className="flex-row items-center justify-between gap-3">
             <View className="flex-1">
-              <Text style={{ color: p.ink }} className="text-lg font-bold">
+              <Text style={{ color: p.ink }} className="text-lg font-medium">
                 {myToday?.check_out_at
                   ? "Checked out"
                   : myToday?.check_in_at
                     ? "Checked in"
                     : "Not checked in"}
               </Text>
-              <Text style={{ color: p.muted }} className="mt-0.5 text-xs">
+              <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs">
                 {activeSalon?.name} · Within {activeSalon?.geofence_radius_m ?? 50} m geofence
               </Text>
               <View className="mt-2">
@@ -279,12 +280,12 @@ export default function StaffScreen() {
         {/* TODAY'S TEAM */}
         <Card className="gap-3">
           <View className="flex-row items-center justify-between">
-            <Text style={{ color: p.ink }} className="text-sm font-bold">
+            <Text style={{ color: p.ink }} className="text-sm font-medium">
               Today&apos;s team
             </Text>
             {canManageStaff && (
-              <Pressable onPress={() => setInviteOpen(true)}>
-                <Text style={{ color: p.accent }} className="text-xs font-semibold">
+              <Pressable onPress={() => setInviteOpen(true)} className="active:opacity-70">
+                <Text style={{ color: p.accentText }} className="text-xs font-medium">
                   + Add staff
                 </Text>
               </Pressable>
@@ -293,7 +294,7 @@ export default function StaffScreen() {
 
           {staffList.length === 0 ? (
             <Text style={{ color: p.muted }} className="text-xs">
-              No staff profiles added yet.
+              No staff profiles added yet
             </Text>
           ) : (
             staffList.map((st) => {
@@ -303,15 +304,15 @@ export default function StaffScreen() {
                 <View
                   key={st.id}
                   style={{ borderBottomColor: p.border }}
-                  className="flex-row items-center justify-between border-b pb-2.5 last:border-b-0 last:pb-0"
+                  className="flex-row items-center justify-between border-b pb-3 last:border-b-0 last:pb-0"
                 >
                   <View className="flex-1 flex-row items-center gap-3">
-                    <AvatarBadge name={name} size="sm" tone="accent" />
+                    <AvatarBadge name={name} size="sm" tone="auto" />
                     <View className="flex-1">
-                      <Text style={{ color: p.ink }} className="text-sm font-semibold" numberOfLines={1}>
+                      <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>
                         {name}
                       </Text>
-                      <Text style={{ color: p.muted }} className="text-[11px]">
+                      <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
                         {st.designation}
                         {canViewSalary ? ` · ${formatCurrency(st.monthly_salary, currency)} · ${st.commission_percent}%` : ""}
                       </Text>
@@ -319,7 +320,7 @@ export default function StaffScreen() {
                   </View>
                   <View className="shrink-0 items-end gap-1">
                     {att?.check_in_at && (
-                      <Text style={{ color: p.muted }} className="text-[10px]">
+                      <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
                         {new Date(att.check_in_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </Text>
                     )}
@@ -337,11 +338,11 @@ export default function StaffScreen() {
         {/* LEAVE REQUESTS */}
         <Card className="gap-3">
           <View className="flex-row items-center justify-between">
-            <Text style={{ color: p.ink }} className="text-sm font-bold">
+            <Text style={{ color: p.ink }} className="text-sm font-medium">
               Leave requests
             </Text>
-            <Pressable onPress={() => setLeaveOpen(true)}>
-              <Text style={{ color: p.accent }} className="text-xs font-semibold">
+            <Pressable onPress={() => setLeaveOpen(true)} className="active:opacity-70">
+              <Text style={{ color: p.accentText }} className="text-xs font-medium">
                 + Apply leave
               </Text>
             </Pressable>
@@ -349,18 +350,18 @@ export default function StaffScreen() {
 
           {leaveRequests.length === 0 ? (
             <Text style={{ color: p.muted }} className="text-xs">
-              No leave requests yet.
+              No leave requests yet
             </Text>
           ) : (
             (pendingLeaves.length > 0 ? pendingLeaves : leaveRequests.slice(0, 5)).map((lr) => (
               <View key={lr.id} style={{ borderBottomColor: p.border }} className="gap-2 border-b pb-3 last:border-b-0 last:pb-0">
                 <View className="flex-row items-start justify-between gap-2">
                   <View className="min-w-0 flex-1">
-                    <Text style={{ color: p.ink }} className="text-sm font-semibold">
+                    <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">
                       {lr.profiles?.full_name || "Staff"} · {lr.start_date}
                     </Text>
-                    <Text style={{ color: p.muted }} className="text-xs">
-                      {lr.reason} ({lr.start_date} → {lr.end_date})
+                    <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
+                      {lr.reason} ({lr.start_date} to {lr.end_date})
                     </Text>
                   </View>
                   <Badge
@@ -391,9 +392,9 @@ export default function StaffScreen() {
                 key={r}
                 onPress={() => setRole(r)}
                 style={{ backgroundColor: role === r ? p.accent : p.surfaceAlt }}
-                className="flex-1 rounded-lg py-2"
+                className="flex-1 rounded-lg py-2 active:opacity-80"
               >
-                <Text style={{ color: role === r ? "#fff" : p.ink }} className="text-center text-xs font-semibold capitalize">
+                <Text style={{ color: role === r ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
                   {r.replace("salon_", "")}
                 </Text>
               </Pressable>
@@ -412,7 +413,7 @@ export default function StaffScreen() {
         <View className="gap-3 pb-4">
           <Input label="Start date (YYYY-MM-DD)" required value={startDate} onChangeText={setStartDate} />
           <Input label="End date (YYYY-MM-DD)" required value={endDate} onChangeText={setEndDate} />
-          <Input label="Reason" required value={leaveReason} onChangeText={setLeaveReason} multiline placeholder="Personal / medical / holiday..." />
+          <Input label="Reason" required value={leaveReason} onChangeText={setLeaveReason} multiline placeholder="Personal / medical / holiday" />
           <Button title="Submit request" onPress={() => void submitLeave()} disabled={!leaveReason.trim()} />
         </View>
       </ModalSheet>

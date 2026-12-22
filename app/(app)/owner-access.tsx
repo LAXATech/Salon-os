@@ -7,6 +7,7 @@ import { SALON_FEATURE_OPTIONS } from "@/lib/accessGrants";
 import { useAuthStore } from "@/stores/auth";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 import {
   AppFeatureKey,
   EmployeeAccessGrant,
@@ -220,16 +221,16 @@ export default function OwnerAccessPage() {
         <View className="gap-4">
           <View
             style={{ backgroundColor: p.accentSoft, borderColor: p.border }}
-            className="rounded-2xl border p-4"
+            className="rounded-xl border p-4"
           >
-            <Text style={{ color: p.accentText }} className="text-[10px] font-bold uppercase tracking-widest">
-              OWNER ACCESS CONTROL
+            <Text style={{ color: p.accentText }} className="text-xs font-medium">
+              Owner access control
             </Text>
-            <Text style={{ color: p.ink }} className="mt-1 text-lg font-bold">
+            <Text style={{ color: p.ink }} className="mt-1 text-lg font-medium">
               Access is controlled by you
             </Text>
-            <Text style={{ color: p.muted }} className="mt-1 text-xs leading-4">
-              Choose which salon functions each employee can see and use. Permissions are bound to a unique code &amp; URL.
+            <Text style={{ color: p.secondary }} className="mt-1 text-xs leading-5">
+              Choose which salon functions each employee can see and use. Permissions are bound to a unique code and URL
             </Text>
           </View>
 
@@ -247,9 +248,9 @@ export default function OwnerAccessPage() {
                         backgroundColor: active ? p.accent : p.surface,
                         borderColor: active ? p.accent : p.border,
                       }}
-                      className="rounded-full border px-3.5 py-1.5"
+                      className="rounded-lg border px-3 py-2 active:opacity-80"
                     >
-                      <Text style={{ color: active ? "#fff" : p.ink }} className="text-xs font-semibold">
+                      <Text style={{ color: active ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
                         {m.salons.name}
                       </Text>
                     </Pressable>
@@ -262,11 +263,11 @@ export default function OwnerAccessPage() {
           {!selectedSalon ? (
             <View className="gap-4">
               <Card className="gap-3">
-                <Text style={{ color: p.ink }} className="text-base font-bold">
+                <Text style={{ color: p.ink }} className="text-base font-medium">
                   Create your first salon
                 </Text>
-                <Text style={{ color: p.muted }} className="text-xs leading-4">
-                  Set up your salon workspace in seconds to unlock all 8 modules and generate employee access codes.
+                <Text style={{ color: p.secondary }} className="text-xs leading-5">
+                  Set up your salon workspace to access all modules and generate employee codes
                 </Text>
                 <Input
                   label="Salon name"
@@ -274,10 +275,10 @@ export default function OwnerAccessPage() {
                   value={newSalonName}
                   onChangeText={setNewSalonName}
                   placeholder="e.g. Aura Studio"
-                  helperText="Starts automatically with a 14-day Basic trial."
+                  helperText="Starts with a 14-day Basic trial"
                 />
                 <Button
-                  title="Create salon & unlock dashboard"
+                  title="Create salon"
                   onPress={() => void handleCreateSalon()}
                   loading={creatingSalon}
                   disabled={!newSalonName.trim()}
@@ -286,7 +287,7 @@ export default function OwnerAccessPage() {
 
               <Card className="gap-3">
                 <View className="flex-row items-center justify-between">
-                  <Text style={{ color: p.ink }} className="text-sm font-bold">
+                  <Text style={{ color: p.ink }} className="text-sm font-medium">
                     Included in owner access
                   </Text>
                   <Badge label={`${SALON_FEATURE_OPTIONS.length} modules`} tone="accent" />
@@ -298,10 +299,10 @@ export default function OwnerAccessPage() {
                       style={{ backgroundColor: p.surfaceAlt, borderColor: p.border, width: "48%" }}
                       className="rounded-xl border p-3"
                     >
-                      <Text style={{ color: p.ink }} className="text-xs font-bold" numberOfLines={1}>
+                      <Text style={{ color: p.ink }} className="text-xs font-medium" numberOfLines={1}>
                         {feat.label}
                       </Text>
-                      <Text style={{ color: p.muted }} className="mt-0.5 text-[10px] leading-3.5" numberOfLines={2}>
+                      <Text style={{ color: p.muted }} className="mt-1 text-xs leading-4" numberOfLines={2}>
                         {feat.description}
                       </Text>
                     </View>
@@ -313,10 +314,10 @@ export default function OwnerAccessPage() {
             <>
               <Card className="gap-4">
                 <View className="flex-row items-center justify-between">
-                  <Text style={{ color: p.ink }} className="text-base font-bold">
+                  <Text style={{ color: p.ink }} className="text-base font-medium">
                     Give access to
                   </Text>
-                  <Text style={{ color: p.muted }} className="text-[11px] font-semibold">
+                  <Text style={[tabularStyle, { color: p.muted }]} className="text-xs font-medium">
                     {grants.filter((g) => g.is_active).length} active
                   </Text>
                 </View>
@@ -337,11 +338,11 @@ export default function OwnerAccessPage() {
                           backgroundColor: selectedUserId === null ? p.accentSoft : p.surfaceAlt,
                           borderColor: selectedUserId === null ? p.accent : p.border,
                         }}
-                        className="rounded-full border px-3 py-1.5"
+                        className="rounded-lg border px-3 py-2 active:opacity-80"
                       >
                         <Text
-                          style={{ color: selectedUserId === null ? p.accent : p.muted }}
-                          className="text-xs font-semibold"
+                          style={{ color: selectedUserId === null ? p.accentText : p.secondary }}
+                          className="text-xs font-medium"
                         >
                           Anyone with code
                         </Text>
@@ -362,11 +363,11 @@ export default function OwnerAccessPage() {
                                 backgroundColor: active ? p.accentSoft : p.surfaceAlt,
                                 borderColor: active ? p.accent : p.border,
                               }}
-                              className="rounded-full border px-3 py-1.5"
+                              className="rounded-lg border px-3 py-2 active:opacity-80"
                             >
                               <Text
-                                style={{ color: active ? p.accent : p.ink }}
-                                className="text-xs font-semibold"
+                                style={{ color: active ? p.accentText : p.ink }}
+                                className="text-xs font-medium"
                               >
                                 {label}
                               </Text>
@@ -379,11 +380,12 @@ export default function OwnerAccessPage() {
 
                 <View className="gap-2">
                   <View className="flex-row items-center justify-between gap-2">
-                    <Text style={{ color: p.muted }} className="min-w-0 flex-1 pr-1 text-[11px] font-bold uppercase tracking-wider">
+                    <Text style={[tabularStyle, { color: p.secondary }]} className="min-w-0 flex-1 pr-1 text-xs font-medium">
                       Allowed features ({selectedFeatures.length}/{SALON_FEATURE_OPTIONS.length})
                     </Text>
                     <Pressable
                       hitSlop={6}
+                      className="active:opacity-70"
                       onPress={() =>
                         setSelectedFeatures(
                           selectedFeatures.length === SALON_FEATURE_OPTIONS.length
@@ -392,13 +394,13 @@ export default function OwnerAccessPage() {
                         )
                       }
                     >
-                      <Text style={{ color: p.accent }} className="text-xs font-semibold">
+                      <Text style={{ color: p.accentText }} className="text-xs font-medium">
                         {selectedFeatures.length === SALON_FEATURE_OPTIONS.length ? "Clear all" : "Select all"}
                       </Text>
                     </Pressable>
                   </View>
 
-                  <View className="gap-1.5">
+                  <View className="gap-2">
                     {SALON_FEATURE_OPTIONS.map((feat) => {
                       const checked = selectedFeatures.includes(feat.key);
                       return (
@@ -409,7 +411,7 @@ export default function OwnerAccessPage() {
                             backgroundColor: checked ? p.accentSoft : p.surface,
                             borderColor: checked ? p.accent : p.border,
                           }}
-                          className="flex-row items-center gap-3 rounded-xl border px-3 py-2.5"
+                          className="flex-row items-center gap-3 rounded-lg border px-3 py-3 active:opacity-80"
                         >
                           <View
                             style={{
@@ -418,10 +420,10 @@ export default function OwnerAccessPage() {
                             }}
                             className="h-5 w-5 items-center justify-center rounded-md border"
                           >
-                            {checked && <Icon name="check" size={11} color="#fff" />}
+                            {checked && <Icon name="check" size={12} color="#FFFFFF" />}
                           </View>
                           <View className="flex-1">
-                            <Text style={{ color: p.ink }} className="text-sm font-semibold">
+                            <Text style={{ color: p.ink }} className="text-sm font-medium">
                               {feat.label}
                             </Text>
                           </View>
@@ -432,7 +434,7 @@ export default function OwnerAccessPage() {
                 </View>
 
                 <Button
-                  title="OK · Generate access code"
+                  title="Generate code"
                   onPress={() => void handleGenerateCode()}
                   loading={savingGrant}
                   disabled={selectedFeatures.length === 0}
@@ -441,7 +443,7 @@ export default function OwnerAccessPage() {
 
               {grants.length > 0 && (
                 <Card className="gap-3">
-                  <Text style={{ color: p.ink }} className="text-sm font-bold">
+                  <Text style={{ color: p.ink }} className="text-sm font-medium">
                     Issued access codes
                   </Text>
                   {grants.map((g) => (
@@ -462,13 +464,13 @@ export default function OwnerAccessPage() {
                         } as unknown as Href)
                       }
                       style={{ borderBottomColor: p.border }}
-                      className="flex-row items-center justify-between border-b pb-2.5 last:border-b-0 last:pb-0"
+                      className="flex-row items-center justify-between border-b pb-3 last:border-b-0 last:pb-0 active:opacity-75"
                     >
                       <View className="flex-1 pr-2">
-                        <Text style={{ color: p.ink }} className="text-sm font-bold">
+                        <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">
                           {g.employee_name} · {g.access_code}
                         </Text>
-                        <Text style={{ color: p.muted }} className="mt-0.5 text-[11px]" numberOfLines={1}>
+                        <Text style={{ color: p.muted }} className="mt-1 text-xs" numberOfLines={1}>
                           {g.granted_features.join(", ")}
                         </Text>
                       </View>
@@ -479,12 +481,13 @@ export default function OwnerAccessPage() {
                         />
                         {g.is_active && (
                           <Pressable
+                            className="active:opacity-70"
                             onPress={(e) => {
                               e.stopPropagation();
                               setRevokeTarget(g);
                             }}
                           >
-                            <Text style={{ color: p.danger }} className="text-[11px] font-semibold">
+                            <Text style={{ color: p.danger }} className="text-xs font-medium">
                               Revoke
                             </Text>
                           </Pressable>
@@ -496,7 +499,7 @@ export default function OwnerAccessPage() {
               )}
 
               <Card className="gap-3">
-                <Text style={{ color: p.ink }} className="text-sm font-bold">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">
                   All salon processes
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
@@ -505,9 +508,9 @@ export default function OwnerAccessPage() {
                       key={feat.key}
                       onPress={() => openProcess(feat.route)}
                       style={{ backgroundColor: p.surfaceAlt, borderColor: p.border }}
-                      className="rounded-xl border px-3 py-2"
+                      className="rounded-lg border px-3 py-2 active:opacity-80"
                     >
-                      <Text style={{ color: p.ink }} className="text-xs font-semibold">
+                      <Text style={{ color: p.ink }} className="text-xs font-medium">
                         {feat.label}
                       </Text>
                     </Pressable>

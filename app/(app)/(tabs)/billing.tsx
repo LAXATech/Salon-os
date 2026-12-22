@@ -2,13 +2,18 @@ import { useMemo, useState } from "react";
 import { Href, router } from "expo-router";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import QRCode from "react-native-qrcode-svg";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/stores/app";
 import { useLocalCatalogStore } from "@/stores/localCatalog";
+import { useLocalInventoryStore } from "@/stores/localInventory";
 import { useTheme } from "@/theme/useTheme";
+import { tabularStyle } from "@/theme/tokens";
 import { calculateBillTotals, formatCurrency } from "@/lib/math";
 import { buildWhatsAppBillText } from "@/lib/invoiceHtml";
-import { Bill, Customer, Service } from "@/types/database";
+import { Bill, Customer, Product, Service } from "@/types/database";
+import { getStockStatus } from "@/lib/inventory";
+import { buildUpiPaymentUri } from "@/lib/payments";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -16,13 +21,17 @@ import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/Icon";
 import { ModalSheet } from "@/components/ui/ModalSheet";
+import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 
 interface CartLine {
-  service_id: string;
+  catalog_id: string;
+  service_id: string | null;
+  product_id: string | null;
   item_name: string;
-  item_type: "service" | "combo";
+  item_type: "service" | "combo" | "product";
   quantity: number;
   unit_price: number;
+  unit_cost: number;
   tax_rate: number;
 }
 
@@ -45,6 +54,7 @@ export default function BillingScreen() {
   const activeSalon = useAppStore((s) => s.activeSalon);
   const showToast = useAppStore((s) => s.showToast);
   const localServices = useLocalCatalogStore((s) => s.services);
+  const localProducts = useLocalInventoryStore((s) => s.products);
   const localCustomers = useLocalCatalogStore((s) => s.customers);
   const addLocalCustomer = useLocalCatalogStore((s) => s.addCustomer);
   const createLocalBill = useLocalCatalogStore((s) => s.createBill);
@@ -56,7 +66,10 @@ export default function BillingScreen() {
   const [step, setStep] = useState<"pos" | "payment" | "recorded">("pos");
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [productSearch, setProductSearch] = useState("");
+  const [catalogTab, setCatalogTab] = useState<"services" | "products">("services");
   const [customerModal, setCustomerModal] = useState(false);
+  const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
   const [quickCustName, setQuickCustName] = useState("");
   const [quickCustPhone, setQuickCustPhone] = useState("");
 
@@ -87,6 +100,21 @@ export default function BillingScreen() {
     },
   });
 
+  const { data: remoteProducts = [] } = useQuery({
+    queryKey: ["inventory_products", activeSalon?.id],
+    enabled: Boolean(activeSalon?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("products")
+        .select("*")
+        .eq("salon_id", activeSalon!.id)
+        .eq("is_active", true)
+        .order("name");
+      if (error) throw error;
+      return data as Product[];
+    },
+  });
+
   const { data: remoteCustomers = [] } = useQuery({
     queryKey: ["customers", activeSalon?.id],
     enabled: Boolean(activeSalon?.id),
@@ -102,6 +130,16 @@ export default function BillingScreen() {
   });
 
   const services = isLocal ? localServices.filter((s) => s.is_active) : remoteServices;
+  const products = isLocal ? localProducts.filter((product) => product.is_active) : remoteProducts;
+  const filteredProducts = products.filter((product) => {
+    const query = productSearch.trim().toLocaleLowerCase();
+    return (
+      !query ||
+      product.name.toLocaleLowerCase().includes(query) ||
+      product.sku.toLocaleLowerCase().includes(query) ||
+      product.barcode.includes(productSearch.trim())
+    );
+  });
   const customers = isLocal ? localCustomers : remoteCustomers;
 
   const totals = useMemo(
@@ -123,34 +161,92 @@ export default function BillingScreen() {
 
   const balanceDue = Math.max(0, Number((totals.totalAmount - amountReceived).toFixed(2)));
 
-  function getQty(serviceId: string): number {
-    return cart.find((c) => c.service_id === serviceId)?.quantity ?? 0;
+  function getQty(catalogId: string): number {
+    return cart.find((c) => c.catalog_id === catalogId)?.quantity ?? 0;
   }
 
   function addService(svc: Service) {
     setCart((prev) => {
-      const idx = prev.findIndex((i) => i.service_id === svc.id);
+      const catalogId = `service:${svc.id}`;
+      const idx = prev.findIndex((i) => i.catalog_id === catalogId);
       if (idx >= 0) {
         return prev.map((item, i) => (i === idx ? { ...item, quantity: item.quantity + 1 } : item));
       }
       return [
         ...prev,
         {
+          catalog_id: catalogId,
           service_id: svc.id,
+          product_id: null,
           item_name: svc.name,
           item_type: svc.is_combo ? "combo" : "service",
           quantity: 1,
           unit_price: Number(svc.price),
+          unit_cost: 0,
           tax_rate: Number(svc.tax_rate),
         },
       ];
     });
   }
 
-  function updateQty(serviceId: string, delta: number) {
+  function addProduct(product: Product) {
+    if (product.stock_on_hand <= getQty(`product:${product.id}`)) {
+      showToast("error", `No more ${product.name} available in stock.`);
+      return;
+    }
+    setCart((prev) => {
+      const catalogId = `product:${product.id}`;
+      const idx = prev.findIndex((item) => item.catalog_id === catalogId);
+      if (idx >= 0) {
+        return prev.map((item, i) =>
+          i === idx ? { ...item, quantity: item.quantity + 1 } : item,
+        );
+      }
+      return [
+        ...prev,
+        {
+          catalog_id: catalogId,
+          service_id: null,
+          product_id: product.id,
+          item_name: product.name,
+          item_type: "product",
+          quantity: 1,
+          unit_price: Number(product.sale_price),
+          unit_cost: Number(product.cost_price),
+          tax_rate: Number(product.tax_rate),
+        },
+      ];
+    });
+  }
+
+  function handleScannedBarcode(value: string) {
+    setBarcodeScannerOpen(false);
+    setProductSearch(value);
+    const match = products.find(
+      (product) =>
+        product.barcode === value ||
+        product.sku.toLocaleLowerCase() === value.toLocaleLowerCase(),
+    );
+    if (match) {
+      addProduct(match);
+      setProductSearch("");
+    } else {
+      showToast("error", "No product matches that barcode or SKU.");
+    }
+  }
+
+  function updateQty(catalogId: string, delta: number) {
+    if (delta > 0 && catalogId.startsWith("product:")) {
+      const productId = catalogId.slice("product:".length);
+      const product = products.find((candidate) => candidate.id === productId);
+      if (product && getQty(catalogId) + delta > product.stock_on_hand) {
+        showToast("error", `Only ${product.stock_on_hand} ${product.unit} in stock.`);
+        return;
+      }
+    }
     setCart((prev) =>
       prev
-        .map((item) => (item.service_id === serviceId ? { ...item, quantity: item.quantity + delta } : item))
+        .map((item) => (item.catalog_id === catalogId ? { ...item, quantity: item.quantity + delta } : item))
         .filter((item) => item.quantity > 0),
     );
   }
@@ -252,7 +348,7 @@ export default function BillingScreen() {
       return;
     }
 
-    const { data, error } = await supabase.rpc("create_bill", {
+    const { data, error } = await supabase.rpc("create_catalog_bill", {
       p_salon_id: activeSalon.id,
       p_customer_id: selectedCustomer?.id ?? null,
       p_items: cart,
@@ -292,31 +388,44 @@ export default function BillingScreen() {
       c.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       c.phone.includes(searchTerm.trim()),
   );
+  const upiSelected = payments.some((payment) => payment.method === "upi");
+  const upiAmount = splitMode
+    ? payments
+        .filter((payment) => payment.method === "upi")
+        .reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
+    : payments[0]?.method === "upi"
+      ? payments[0].amount === ""
+        ? totals.totalAmount
+        : Number(payments[0].amount) || 0
+      : 0;
+  const upiPaymentUri = activeSalon?.upi_id
+    ? buildUpiPaymentUri(activeSalon.upi_id, activeSalon.name, upiAmount, "Salon bill")
+    : null;
 
   // STEP 3: Payment Recorded Success View
   if (step === "recorded" && recordedBill) {
     return (
       <ScreenShell title="Payment recorded" subtitle={activeSalon?.name}>
         <View className="mt-4 gap-4">
-          <Card className="gap-3 p-5">
+          <Card className="gap-4 p-4">
             <Badge
               label={recordedBill.payment_status === "paid" ? "Paid" : recordedBill.payment_status}
               tone={recordedBill.payment_status === "paid" ? "success" : "warning"}
             />
-            <View>
-              <Text style={{ color: p.ink }} className="text-xl font-bold">
+            <View className="gap-1">
+              <Text style={{ color: p.secondary }} className="text-sm font-medium">
                 Payment recorded
               </Text>
-              <Text style={{ color: p.ink }} className="mt-1 text-3xl font-extrabold tracking-tight">
+              <Text style={[tabularStyle, { color: p.ink }]} className="text-3xl font-medium tracking-tight">
                 {formatCurrency(recordedBill.total_amount, currency)}
               </Text>
-              <Text style={{ color: p.muted }} className="mt-1 text-xs">
+              <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
                 {recordedBill.invoice_number} · Paid {formatCurrency(recordedBill.paid_amount, currency)}
                 {recordedBill.due_amount > 0 ? ` · Due ${formatCurrency(recordedBill.due_amount, currency)}` : ""}
               </Text>
             </View>
 
-            <View className="mt-2 gap-2.5">
+            <View className="mt-2 gap-2">
               <Button
                 title="View invoice detail"
                 onPress={() => {
@@ -336,7 +445,7 @@ export default function BillingScreen() {
                 }}
               />
               <Button
-                title="Done · New bill"
+                title="New bill"
                 variant="ghost"
                 onPress={() => setStep("pos")}
               />
@@ -361,12 +470,12 @@ export default function BillingScreen() {
           <Card>
             <View className="flex-row items-center justify-between gap-2">
               <View className="min-w-0 flex-1">
-                <Text style={{ color: p.muted }} className="text-[10px] font-bold uppercase tracking-widest">
+                <Text style={{ color: p.muted }} className="text-xs font-medium">
                   Amount to collect
                 </Text>
                 <Text
-                  style={{ color: p.ink }}
-                  className="mt-1 text-3xl font-extrabold tracking-tight"
+                  style={[tabularStyle, { color: p.ink }]}
+                  className="mt-1 text-3xl font-medium tracking-tight"
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.55}
@@ -383,7 +492,7 @@ export default function BillingScreen() {
 
           {/* Payment Method Selectors */}
           <View className="gap-2">
-            <Text style={{ color: p.muted }} className="px-0.5 text-[11px] font-bold uppercase tracking-wider">
+            <Text style={{ color: p.secondary }} className="px-1 text-xs font-medium">
               Payment method
             </Text>
 
@@ -396,12 +505,12 @@ export default function BillingScreen() {
                   style={{
                     backgroundColor: p.surface,
                     borderColor: selected ? p.accent : p.border,
-                    borderWidth: selected ? 1.5 : 1,
+                    borderWidth: 1,
                   }}
-                  className="flex-row items-center justify-between gap-2 rounded-2xl px-4 py-3"
+                  className="flex-row items-center justify-between gap-2 rounded-xl px-4 py-3 active:opacity-80"
                 >
                   <View className="min-w-0 flex-1">
-                    <Text style={{ color: p.ink }} className="text-sm font-bold">
+                    <Text style={{ color: p.ink }} className="text-sm font-medium">
                       {pm.title}
                     </Text>
                     <Text style={{ color: p.muted }} className="text-xs">
@@ -418,12 +527,12 @@ export default function BillingScreen() {
               style={{
                 backgroundColor: p.surface,
                 borderColor: splitMode ? p.accent : p.border,
-                borderWidth: splitMode ? 1.5 : 1,
+                borderWidth: 1,
               }}
-              className="flex-row items-center justify-between gap-2 rounded-2xl px-4 py-3"
+              className="flex-row items-center justify-between gap-2 rounded-xl px-4 py-3 active:opacity-80"
             >
               <View className="min-w-0 flex-1">
-                <Text style={{ color: p.ink }} className="text-sm font-bold">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">
                   Split
                 </Text>
                 <Text style={{ color: p.muted }} className="text-xs">
@@ -434,6 +543,26 @@ export default function BillingScreen() {
             </Pressable>
           </View>
 
+          {upiSelected && (
+            <Card className="items-center gap-3">
+              {upiPaymentUri ? (
+                <>
+                  <QRCode value={upiPaymentUri} size={190} backgroundColor={p.surface} color={p.ink} />
+                  <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">
+                    Scan to pay {formatCurrency(upiAmount, currency)}
+                  </Text>
+                  <Text style={{ color: p.muted }} className="text-center text-xs">
+                    Confirm the payment in your UPI app before recording the bill
+                  </Text>
+                </>
+              ) : (
+                <Text style={{ color: p.muted }} className="text-center text-xs">
+                  Set a valid UPI ID in Settings to show a payment QR code
+                </Text>
+              )}
+            </Card>
+          )}
+
           {/* Amount Input(s) */}
           <Card className="gap-3">
             {payments.map((pay, idx) => (
@@ -441,7 +570,7 @@ export default function BillingScreen() {
                 {splitMode && (
                   <View className="flex-row items-center justify-between">
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                      <View className="flex-row gap-1.5">
+                      <View className="flex-row gap-2">
                         {PAY_METHODS.map((pm) => (
                           <Pressable
                             key={pm.key}
@@ -451,9 +580,9 @@ export default function BillingScreen() {
                               )
                             }
                             style={{ backgroundColor: pay.method === pm.key ? p.accentSoft : p.surfaceAlt }}
-                            className="rounded-full px-2.5 py-1"
+                            className="rounded-md px-3 py-1 active:opacity-80"
                           >
-                            <Text style={{ color: pay.method === pm.key ? p.accent : p.muted }} className="text-[11px] font-semibold">
+                            <Text style={{ color: pay.method === pm.key ? p.accentText : p.secondary }} className="text-xs font-medium">
                               {pm.title}
                             </Text>
                           </Pressable>
@@ -470,24 +599,24 @@ export default function BillingScreen() {
                   }
                   keyboardType="decimal-pad"
                   placeholder={String(totals.totalAmount)}
-                  helperText={!splitMode ? "Leave blank for full amount, or enter 0 for full due bill." : undefined}
+                  helperText={!splitMode ? "Leave blank for full amount, or enter 0 for due bill" : undefined}
                 />
               </View>
             ))}
 
             <View style={{ borderTopColor: p.border }} className="flex-row justify-between border-t pt-3">
-              <Text style={{ color: p.muted }} className="text-xs">
+              <Text style={{ color: p.secondary }} className="text-xs">
                 Amount received
               </Text>
-              <Text style={{ color: p.ink }} className="text-sm font-bold">
+              <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">
                 {formatCurrency(amountReceived, currency)}
               </Text>
             </View>
             <View className="flex-row justify-between">
-              <Text style={{ color: p.muted }} className="text-xs">
+              <Text style={{ color: p.secondary }} className="text-xs">
                 Balance due
               </Text>
-              <Text style={{ color: balanceDue > 0 ? p.warning : p.success }} className="text-sm font-bold">
+              <Text style={[tabularStyle, { color: balanceDue > 0 ? p.warning : p.success }]} className="text-sm font-medium">
                 {formatCurrency(balanceDue, currency)}
               </Text>
             </View>
@@ -499,8 +628,8 @@ export default function BillingScreen() {
             onPress={() => void confirmPayment()}
             loading={submitting}
           />
-          <Text style={{ color: p.muted }} className="text-center text-[11px]">
-            Payment is recorded securely after confirmation.
+          <Text style={{ color: p.muted }} className="text-center text-xs">
+            Payment is recorded after confirmation
           </Text>
         </View>
       </ScreenShell>
@@ -516,10 +645,10 @@ export default function BillingScreen() {
         <Pressable
           onPress={() => router.push("/(app)/bill-history" as Href)}
           style={{ backgroundColor: p.surface, borderColor: p.border }}
-          className="h-9 flex-row items-center gap-1.5 rounded-xl border px-3"
+          className="h-9 flex-row items-center gap-2 rounded-lg border px-3 active:opacity-80"
         >
-          <Icon name="receipt" size={13} color={p.accent} />
-          <Text style={{ color: p.accent }} className="text-xs font-semibold">
+          <Icon name="receipt" size={14} color={p.secondary} />
+          <Text style={{ color: p.ink }} className="text-xs font-medium">
             History
           </Text>
         </Pressable>
@@ -529,22 +658,22 @@ export default function BillingScreen() {
         <Input
           value={searchTerm}
           onChangeText={setSearchTerm}
-          placeholder="Search customer or phone..."
+          placeholder="Search customer or phone"
           leftIcon="search"
         />
 
         {/* Selected Customer Card */}
-        <Card className="p-3.5">
+        <Card className="p-4">
           <View className="flex-row items-center justify-between gap-2">
             <View className="flex-1">
-              <Text style={{ color: p.muted }} className="text-[10px] font-bold uppercase tracking-wider">
-                Selected customer
+              <Text style={{ color: p.muted }} className="text-xs">
+                Customer
               </Text>
-              <Text style={{ color: p.ink }} className="mt-0.5 text-sm font-bold">
+              <Text style={{ color: p.ink }} className="mt-1 text-sm font-medium">
                 {selectedCustomer ? selectedCustomer.full_name : "Walk-in customer"}
               </Text>
               {selectedCustomer && (
-                <Text style={{ color: p.muted }} className="text-[11px]">
+                <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
                   {selectedCustomer.phone}
                 </Text>
               )}
@@ -552,113 +681,181 @@ export default function BillingScreen() {
             <Pressable
               onPress={() => setCustomerModal(true)}
               style={{ backgroundColor: p.accentSoft }}
-              className="shrink-0 rounded-lg px-3 py-1.5"
+              className="shrink-0 rounded-lg px-3 py-2 active:opacity-80"
             >
-              <Text style={{ color: p.accent }} className="text-xs font-semibold">
+              <Text style={{ color: p.accentText }} className="text-xs font-medium">
                 Change
               </Text>
             </Pressable>
           </View>
         </Card>
 
-        {/* Services List */}
         <View className="gap-2">
-          <View className="flex-row items-center justify-between px-0.5">
-            <Text style={{ color: p.ink }} className="text-sm font-bold">
-              Services
-            </Text>
-            <Pressable onPress={() => router.push("/(app)/services")}>
-              <Text style={{ color: p.accent }} className="text-xs font-semibold">
-                Browse all
-              </Text>
-            </Pressable>
+          <View className="flex-row gap-2">
+            {(["services", "products"] as const).map((catalog) => (
+              <Pressable
+                key={catalog}
+                onPress={() => setCatalogTab(catalog)}
+                style={{
+                  backgroundColor: catalogTab === catalog ? p.accent : p.surface,
+                  borderColor: catalogTab === catalog ? p.accent : p.border,
+                }}
+                className="flex-1 items-center rounded-lg border px-3 py-2 active:opacity-85"
+              >
+                <Text style={{ color: catalogTab === catalog ? "#FFFFFF" : p.ink }} className="text-sm font-medium capitalize">
+                  {catalog}
+                </Text>
+              </Pressable>
+            ))}
           </View>
 
-          {services.length === 0 ? (
-            <Card>
-              <Text style={{ color: p.muted }} className="text-xs">
-                No active services yet. Add services in Services &amp; pricing first.
-              </Text>
-            </Card>
-          ) : (
-            services.map((svc) => {
-              const qty = getQty(svc.id);
-              return (
-                <Card key={svc.id} className="p-3">
-                  <View className="flex-row items-center justify-between gap-2">
-                    <View className="flex-1 flex-row items-center gap-3">
-                      <View
-                        style={{ backgroundColor: p.surfaceAlt }}
-                        className="h-9 w-9 items-center justify-center rounded-xl"
-                      >
-                        <Icon name="sparkles" size={14} color={p.accent} />
-                      </View>
-                      <View className="flex-1">
-                        <Text style={{ color: p.ink }} className="text-sm font-semibold" numberOfLines={1}>
-                          {svc.name}
-                        </Text>
-                        <Text style={{ color: p.muted }} className="text-[11px]">
-                          {svc.duration_minutes} min · Tax {svc.tax_rate}%
-                        </Text>
-                      </View>
-                    </View>
-                    <View className="shrink-0 flex-row items-center gap-2.5">
-                      <Text style={{ color: p.ink }} className="text-sm font-bold">
-                        {formatCurrency(svc.price, currency)}
-                      </Text>
-                      {qty === 0 ? (
-                        <Pressable
-                          onPress={() => addService(svc)}
-                          style={{ backgroundColor: p.accentSoft }}
-                          className="h-8 w-8 items-center justify-center rounded-lg"
-                        >
-                          <Icon name="plus" size={14} color={p.accent} />
-                        </Pressable>
-                      ) : (
-                        <View
-                          style={{ backgroundColor: p.accentSoft }}
-                          className="flex-row items-center gap-1.5 rounded-lg px-1.5 py-1"
-                        >
-                          <Pressable onPress={() => updateQty(svc.id, -1)} className="px-1">
-                            <Icon name="minus" size={12} color={p.accent} />
-                          </Pressable>
-                          <Text style={{ color: p.accent }} className="min-w-[16px] text-center text-xs font-bold">
-                            {qty}
-                          </Text>
-                          <Pressable onPress={() => updateQty(svc.id, 1)} className="px-1">
-                            <Icon name="plus" size={12} color={p.accent} />
-                          </Pressable>
-                        </View>
-                      )}
-                    </View>
-                  </View>
+          {catalogTab === "services" ? (
+            <>
+              <View className="flex-row items-center justify-between px-1">
+                <Text style={{ color: p.ink }} className="text-sm font-medium">Services</Text>
+                <Pressable onPress={() => router.push("/(app)/services")} className="active:opacity-70">
+                  <Text style={{ color: p.accentText }} className="text-xs font-medium">Browse all</Text>
+                </Pressable>
+              </View>
+              {services.length === 0 ? (
+                <Card>
+                  <Text style={{ color: p.muted }} className="text-xs">
+                    No active services yet. Add services in Services &amp; pricing first
+                  </Text>
                 </Card>
-              );
-            })
+              ) : services.map((svc) => {
+                const catalogId = `service:${svc.id}`;
+                const qty = getQty(catalogId);
+                return (
+                  <Card key={svc.id} className="p-3">
+                    <View className="flex-row items-center justify-between gap-2">
+                      <View className="flex-1 flex-row items-center gap-3">
+                        <View style={{ backgroundColor: p.surfaceAlt }} className="h-9 w-9 items-center justify-center rounded-lg">
+                          <Icon name="sparkles" size={16} color={p.secondary} />
+                        </View>
+                        <View className="flex-1">
+                          <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>{svc.name}</Text>
+                          <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">{svc.duration_minutes} min · Tax {svc.tax_rate}%</Text>
+                        </View>
+                      </View>
+                      <View className="shrink-0 flex-row items-center gap-3">
+                        <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">{formatCurrency(svc.price, currency)}</Text>
+                        {qty === 0 ? (
+                          <Pressable onPress={() => addService(svc)} style={{ backgroundColor: p.accentSoft }} className="h-8 w-8 items-center justify-center rounded-lg active:opacity-80">
+                            <Icon name="plus" size={14} color={p.accentText} />
+                          </Pressable>
+                        ) : (
+                          <View style={{ backgroundColor: p.accentSoft }} className="flex-row items-center gap-1 rounded-lg px-1 py-1">
+                            <Pressable onPress={() => updateQty(catalogId, -1)} className="px-1 active:opacity-70"><Icon name="minus" size={12} color={p.accentText} /></Pressable>
+                            <Text style={[tabularStyle, { color: p.accentText }]} className="min-w-[16px] text-center text-xs font-medium">{qty}</Text>
+                            <Pressable onPress={() => updateQty(catalogId, 1)} className="px-1 active:opacity-70"><Icon name="plus" size={12} color={p.accentText} /></Pressable>
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                  </Card>
+                );
+              })}
+            </>
+          ) : (
+            <>
+              <View className="flex-row items-center gap-2">
+                <View className="min-w-0 flex-1">
+                  <Input
+                    value={productSearch}
+                    onChangeText={setProductSearch}
+                    placeholder="Search or scan barcode"
+                    leftIcon="search"
+                    autoCapitalize="none"
+                    onSubmitEditing={() => {
+                      const scanned = productSearch.trim();
+                      const match = products.find((product) => product.barcode === scanned || product.sku.toLocaleLowerCase() === scanned.toLocaleLowerCase());
+                      if (match) {
+                        addProduct(match);
+                        setProductSearch("");
+                      } else {
+                        showToast("error", "No product matches that barcode or SKU");
+                      }
+                    }}
+                    returnKeyType="search"
+                  />
+                </View>
+                <Button
+                  title="Scan"
+                  size="sm"
+                  variant="outline"
+                  onPress={() => setBarcodeScannerOpen(true)}
+                />
+              </View>
+              {filteredProducts.length === 0 ? (
+                <Card>
+                  <Text style={{ color: p.muted }} className="text-xs">
+                    No products available. Add products in Products &amp; inventory first
+                  </Text>
+                </Card>
+              ) : filteredProducts.map((product) => {
+                const catalogId = `product:${product.id}`;
+                const qty = getQty(catalogId);
+                const stock = Number(product.stock_on_hand);
+                const status = getStockStatus(stock, Number(product.reorder_level));
+                const soldOut = status === "out";
+                return (
+                  <Card key={product.id} className="p-3">
+                    <View className="flex-row items-center justify-between gap-2">
+                      <View className="min-w-0 flex-1">
+                        <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>{product.name}</Text>
+                        <Text style={[tabularStyle, { color: status === "out" ? p.danger : status === "low" ? p.warning : p.muted }]} className="text-xs">
+                          {stock} {product.unit} · {status === "out" ? "Out of stock" : status === "low" ? "Low stock" : "In stock"}
+                        </Text>
+                      </View>
+                      <View className="shrink-0 flex-row items-center gap-3">
+                        <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">{formatCurrency(product.sale_price, currency)}</Text>
+                        {qty === 0 ? (
+                          <Pressable
+                            disabled={soldOut}
+                            onPress={() => addProduct(product)}
+                            style={{ backgroundColor: soldOut ? p.surfaceAlt : p.accentSoft, opacity: soldOut ? 0.5 : 1 }}
+                            className="h-8 w-8 items-center justify-center rounded-lg active:opacity-80"
+                          >
+                            <Icon name="plus" size={14} color={soldOut ? p.muted : p.accentText} />
+                          </Pressable>
+                        ) : (
+                          <View style={{ backgroundColor: p.accentSoft }} className="flex-row items-center gap-1 rounded-lg px-1 py-1">
+                            <Pressable onPress={() => updateQty(catalogId, -1)} className="px-1 active:opacity-70"><Icon name="minus" size={12} color={p.accentText} /></Pressable>
+                            <Text style={[tabularStyle, { color: p.accentText }]} className="min-w-[16px] text-center text-xs font-medium">{qty}</Text>
+                            <Pressable onPress={() => updateQty(catalogId, 1)} className="px-1 active:opacity-70"><Icon name="plus" size={12} color={p.accentText} /></Pressable>
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                  </Card>
+                );
+              })}
+            </>
           )}
         </View>
 
         {/* Bill Summary */}
         <Card className="gap-2">
-          <Text style={{ color: p.ink }} className="mb-1 text-sm font-bold">
+          <Text style={{ color: p.ink }} className="mb-1 text-sm font-medium">
             Bill summary
           </Text>
           <View className="flex-row justify-between">
-            <Text style={{ color: p.muted }} className="text-xs">
+            <Text style={{ color: p.secondary }} className="text-xs">
               Subtotal
             </Text>
-            <Text style={{ color: p.ink }} className="text-xs font-semibold">
+            <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">
               {formatCurrency(totals.subtotal, currency)}
             </Text>
           </View>
           <View className="flex-row items-center justify-between">
-            <Text style={{ color: p.muted }} className="text-xs">
+            <Text style={{ color: p.secondary }} className="text-xs">
               Discount
             </Text>
-            <Pressable onPress={() => setDiscountOpen((v) => !v)}>
-              <Text style={{ color: p.accent }} className="text-xs font-semibold">
+            <Pressable onPress={() => setDiscountOpen((v) => !v)} className="active:opacity-70">
+              <Text style={[tabularStyle, { color: p.accentText }]} className="text-xs font-medium">
                 {totals.discountAmount > 0
-                  ? `− ${formatCurrency(totals.discountAmount, currency)}`
+                  ? `-${formatCurrency(totals.discountAmount, currency)}`
                   : "Add discount"}
               </Text>
             </Pressable>
@@ -670,9 +867,9 @@ export default function BillingScreen() {
                   key={dt}
                   onPress={() => setDiscountType(dt)}
                   style={{ backgroundColor: discountType === dt ? p.accent : p.surfaceAlt }}
-                  className="rounded-lg px-2.5 py-1.5"
+                  className="rounded-lg px-3 py-2 active:opacity-80"
                 >
-                  <Text style={{ color: discountType === dt ? "#fff" : p.ink }} className="text-xs font-semibold">
+                  <Text style={{ color: discountType === dt ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
                     {dt === "fixed" ? "₹" : "%"}
                   </Text>
                 </Pressable>
@@ -687,25 +884,25 @@ export default function BillingScreen() {
             </View>
           )}
           <View className="flex-row justify-between">
-            <Text style={{ color: p.muted }} className="text-xs">
+            <Text style={{ color: p.secondary }} className="text-xs">
               Tax
             </Text>
-            <Text style={{ color: p.ink }} className="text-xs font-semibold">
+            <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">
               {formatCurrency(totals.taxAmount, currency)}
             </Text>
           </View>
-          <View style={{ borderTopColor: p.border }} className="mt-1 flex-row justify-between border-t pt-2.5">
-            <Text style={{ color: p.ink }} className="text-sm font-bold">
+          <View style={{ borderTopColor: p.border }} className="mt-1 flex-row justify-between border-t pt-3">
+            <Text style={{ color: p.ink }} className="text-sm font-medium">
               Total
             </Text>
-            <Text style={{ color: p.ink }} className="text-base font-extrabold">
+            <Text style={[tabularStyle, { color: p.ink }]} className="text-base font-medium">
               {formatCurrency(totals.totalAmount, currency)}
             </Text>
           </View>
         </Card>
 
         <Button
-          title={`Continue to payment · ${formatCurrency(totals.totalAmount, currency)}`}
+          title={`Continue · ${formatCurrency(totals.totalAmount, currency)}`}
           size="lg"
           disabled={cart.length === 0}
           onPress={() => setStep("payment")}
@@ -721,9 +918,9 @@ export default function BillingScreen() {
               setCustomerModal(false);
             }}
             style={{ backgroundColor: p.surfaceAlt }}
-            className="rounded-xl p-3"
+            className="rounded-xl p-3 active:opacity-80"
           >
-            <Text style={{ color: p.ink }} className="text-sm font-semibold">
+            <Text style={{ color: p.ink }} className="text-sm font-medium">
               Walk-in customer
             </Text>
           </Pressable>
@@ -735,13 +932,13 @@ export default function BillingScreen() {
                 setCustomerModal(false);
               }}
               style={{ borderColor: p.border }}
-              className="flex-row items-center justify-between gap-2 rounded-xl border p-3"
+              className="flex-row items-center justify-between gap-2 rounded-xl border p-3 active:opacity-80"
             >
               <View className="min-w-0 flex-1">
-                <Text style={{ color: p.ink }} className="text-sm font-semibold" numberOfLines={1}>
+                <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>
                   {c.full_name}
                 </Text>
-                <Text style={{ color: p.muted }} className="text-xs">
+                <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
                   {c.phone}
                 </Text>
               </View>
@@ -749,8 +946,8 @@ export default function BillingScreen() {
             </Pressable>
           ))}
 
-          <View style={{ borderTopColor: p.border }} className="mt-2 gap-2.5 border-t pt-3">
-            <Text style={{ color: p.ink }} className="text-sm font-bold">
+          <View style={{ borderTopColor: p.border }} className="mt-2 gap-3 border-t pt-3">
+            <Text style={{ color: p.ink }} className="text-sm font-medium">
               Quick add new customer
             </Text>
             <Input value={quickCustName} onChangeText={setQuickCustName} placeholder="Full name" />
@@ -759,6 +956,11 @@ export default function BillingScreen() {
           </View>
         </View>
       </ModalSheet>
+      <BarcodeScannerModal
+        visible={barcodeScannerOpen}
+        onClose={() => setBarcodeScannerOpen(false)}
+        onScanned={handleScannedBarcode}
+      />
     </ScreenShell>
   );
 }

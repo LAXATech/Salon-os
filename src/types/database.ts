@@ -27,6 +27,9 @@ export interface Salon {
   geofence_radius_m: number;
   opening_time: string;
   closing_time: string;
+  upi_id: string;
+  counter_name: string;
+  business_logo_url: string;
   whatsapp_enabled: boolean;
   stock_enabled: boolean;
   feature_flags: Record<string, boolean>;
@@ -40,6 +43,7 @@ export type AppFeatureKey =
   | "services"
   | "staff"
   | "marketing"
+  | "inventory"
   | "reports"
   | "settings";
 
@@ -138,14 +142,103 @@ export interface BillItem {
   id: string;
   bill_id: string;
   service_id: string | null;
+  product_id: string | null;
   staff_id: string | null;
   item_name: string;
   item_type: "service" | "product" | "combo";
   quantity: number;
   unit_price: number;
+  unit_cost: number;
   tax_rate: number;
   tax_amount: number;
   line_total: number;
+  returned_quantity: number;
+}
+
+export interface ProductCategory {
+  id: string;
+  salon_id: string;
+  name: string;
+  color: string;
+  created_at: string;
+}
+
+export interface Product {
+  id: string;
+  salon_id: string;
+  category_id: string | null;
+  name: string;
+  description: string;
+  sku: string;
+  barcode: string;
+  unit: string;
+  cost_price: number;
+  sale_price: number;
+  tax_rate: number;
+  stock_on_hand: number;
+  reorder_level: number;
+  image_url: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Supplier {
+  id: string;
+  salon_id: string;
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  tax_number: string;
+  notes: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Purchase {
+  id: string;
+  salon_id: string;
+  supplier_id: string | null;
+  invoice_number: string;
+  subtotal: number;
+  tax_amount: number;
+  total_amount: number;
+  amount_paid: number;
+  returned_amount: number;
+  payment_status: "paid" | "partial" | "due";
+  notes: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface PurchaseItem {
+  id: string;
+  purchase_id: string;
+  salon_id: string;
+  product_id: string;
+  product_name: string;
+  quantity: number;
+  returned_quantity: number;
+  unit_cost: number;
+  tax_rate: number;
+  line_total: number;
+  created_at: string;
+}
+
+export interface StockMovement {
+  id: string;
+  salon_id: string;
+  product_id: string;
+  movement_type: "purchase" | "purchase_return" | "adjustment" | "sale" | "sale_return";
+  quantity_change: number;
+  unit_cost: number;
+  reference_type: string;
+  reference_id: string | null;
+  reason: string;
+  created_by: string | null;
+  created_at: string;
 }
 
 export interface PaymentRecord {

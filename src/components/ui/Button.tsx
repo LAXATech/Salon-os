@@ -34,18 +34,20 @@ export function Button({
         ? p.surfaceAlt
         : variant === "danger"
           ? p.danger
-          : "transparent";
+          : variant === "outline"
+            ? p.surface
+            : "transparent";
 
-  const borderColor = variant === "outline" ? p.border : "transparent";
+  const borderColor = variant === "outline" || variant === "secondary" ? p.border : "transparent";
 
   const textColor =
     variant === "primary" || variant === "danger"
       ? "#FFFFFF"
       : variant === "ghost"
-        ? p.accent
+        ? p.accentText
         : p.ink;
 
-  const pad = size === "sm" ? "px-3 py-2 min-h-10" : size === "lg" ? "px-5 py-4 min-h-14" : "px-4 py-3 min-h-12";
+  const pad = size === "sm" ? "px-3 py-2 min-h-9" : size === "lg" ? "px-5 py-3 min-h-12" : "px-4 py-3 min-h-11";
 
   return (
     <Pressable
@@ -57,15 +59,19 @@ export function Button({
       style={{
         backgroundColor: bg,
         borderColor,
-        borderWidth: variant === "outline" ? 1 : 0,
-        opacity: isDisabled ? 0.55 : 1,
+        borderWidth: variant === "outline" || variant === "secondary" ? 1 : 0,
+        opacity: isDisabled ? 0.5 : 1,
       }}
-      className={`flex-row items-center justify-center rounded-xl active:opacity-85 ${pad} ${className}`}
+      className={`flex-row items-center justify-center rounded-lg active:opacity-85 ${pad} ${className}`}
     >
       {loading ? (
         <ActivityIndicator color={textColor} size="small" />
       ) : (
-        <Text style={{ color: textColor }} className="text-center text-sm font-semibold">
+        <Text
+          style={{ color: textColor, fontWeight: "500" }}
+          className="text-center text-sm"
+          numberOfLines={1}
+        >
           {title}
         </Text>
       )}
