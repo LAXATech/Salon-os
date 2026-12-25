@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Href, router } from "expo-router";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,7 +11,7 @@ import { useTheme } from "@/theme/useTheme";
 import { tabularStyle } from "@/theme/tokens";
 import { calculateBillTotals, formatCurrency } from "@/lib/math";
 import { buildWhatsAppBillText } from "@/lib/invoiceHtml";
-import { Bill, Customer, Product, Service } from "@/types/database";
+import { Bill, Customer, Product, Service, ServiceCategory } from "@/types/database";
 import { getStockStatus } from "@/lib/inventory";
 import { buildUpiPaymentUri } from "@/lib/payments";
 import { ScreenShell } from "@/components/ui/ScreenShell";
@@ -52,6 +52,7 @@ const PAY_METHODS: Array<{ key: PayMethod; title: string; subtitle: string }> = 
 
 export default function BillingScreen() {
   const activeSalon = useAppStore((s) => s.activeSalon);
+  const inspectReadOnly = useAppStore((s) => s.inspectReadOnly);
   const showToast = useAppStore((s) => s.showToast);
   const localServices = useLocalCatalogStore((s) => s.services);
   const localProducts = useLocalInventoryStore((s) => s.products);
@@ -68,13 +69,24 @@ export default function BillingScreen() {
   const [searchTerm, setSearchTerm] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [catalogTab, setCatalogTab] = useState<"services" | "products">("services");
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
+  const [taxEnabled, setTaxEnabled] = useState<boolean>(activeSalon?.default_tax_enabled ?? false);
+  useEffect(() => {
+    setTaxEnabled(Boolean(activeSalon?.default_tax_enabled ?? false));
+  }, [activeSalon?.id, activeSalon?.default_tax_enabled]);
+  const showProductsTab = isLocal || Boolean(activeSalon?.enabled_modules?.inventory);
+  const fieldCfg = activeSalon?.customer_field_config;
   const [customerModal, setCustomerModal] = useState(false);
   const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
   const [quickCustName, setQuickCustName] = useState("");
   const [quickCustPhone, setQuickCustPhone] = useState("");
+  const [quickCustDob, setQuickCustDob] = useState("");
+  const [quickCustAddress, setQuickCustAddress] = useState("");
+  const [quickCustGender, setQuickCustGender] = useState("");
+  const [quickCustEmail, setQuickCustEmail] = useState("");
+  const [quickCustNotes, setQuickCustNotes] = useState("");
 
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [discountOpen, setDiscountOpen] = useState(false);
   const [discountType, setDiscountType] = useState<"fixed" | "percent">("fixed");
   const [discountValue, setDiscountValue] = useState("0");
   const [notes, setNotes] = useState("");
@@ -97,6 +109,20 @@ export default function BillingScreen() {
         .order("name");
       if (error) throw error;
       return data as Service[];
+    },
+  });
+
+  const { data: serviceCategories = [] } = useQuery({
+    queryKey: ["service_categories", activeSalon?.id],
+    enabled: Boolean(activeSalon?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("service_categories")
+        .select("*")
+        .eq("salon_id", activeSalon!.id)
+        .order("sort_order");
+      if (error) throw error;
+      return data as ServiceCategory[];
     },
   });
 
@@ -130,6 +156,13 @@ export default function BillingScreen() {
   });
 
   const services = isLocal ? localServices.filter((s) => s.is_active) : remoteServices;
+  const visibleServices = useMemo(
+    () =>
+      selectedCategoryId === "all"
+        ? services
+        : services.filter((s) => s.category_id === selectedCategoryId),
+    [services, selectedCategoryId],
+  );
   const products = isLocal ? localProducts.filter((product) => product.is_active) : remoteProducts;
   const filteredProducts = products.filter((product) => {
     const query = productSearch.trim().toLocaleLowerCase();
@@ -145,11 +178,15 @@ export default function BillingScreen() {
   const totals = useMemo(
     () =>
       calculateBillTotals(
-        cart.map((c) => ({ quantity: c.quantity, unitPrice: c.unit_price, taxRate: c.tax_rate })),
+        cart.map((c) => ({
+          quantity: c.quantity,
+          unitPrice: c.unit_price,
+          taxRate: taxEnabled ? c.tax_rate : 0,
+        })),
         discountType,
         Number(discountValue) || 0,
       ),
-    [cart, discountType, discountValue],
+    [cart, discountType, discountValue, taxEnabled],
   );
 
   const amountReceived = useMemo(() => {
@@ -252,20 +289,71 @@ export default function BillingScreen() {
   }
 
   async function quickAddCustomer() {
-    if (!quickCustName.trim() || !quickCustPhone.trim()) {
-      showToast("error", "Enter customer name and phone");
+    if (inspectReadOnly) {
+      showToast("info", "Read-only inspect mode — tap Allow edits to modify");
       return;
     }
+    const cleanName = quickCustName.trim();
+    const cleanPhone = quickCustPhone.trim();
+    const phoneDigits = cleanPhone.replace(/\D/g, "");
+    if (!cleanName || phoneDigits.length < 6) {
+      showToast("error", "Enter customer name and valid mobile number");
+      return;
+    }
+    const duplicate = customers.find((c) => c.phone.replace(/\D/g, "") === phoneDigits);
+    if (duplicate) {
+      setSelectedCustomer(duplicate);
+      setCustomerModal(false);
+      setSearchTerm("");
+      showToast("info", `Selected existing customer: ${duplicate.full_name}`);
+      return;
+    }
+    if (fieldCfg?.date_of_birth === "required" && !quickCustDob.trim()) {
+      showToast("error", "Date of birth is required");
+      return;
+    }
+    if (fieldCfg?.address === "required" && !quickCustAddress.trim()) {
+      showToast("error", "Address is required");
+      return;
+    }
+    if (fieldCfg?.gender === "required" && !quickCustGender.trim()) {
+      showToast("error", "Gender is required");
+      return;
+    }
+    if (fieldCfg?.email === "required" && !quickCustEmail.trim()) {
+      showToast("error", "Email is required");
+      return;
+    }
+    if (fieldCfg?.notes === "required" && !quickCustNotes.trim()) {
+      showToast("error", "Notes are required");
+      return;
+    }
+
+    const extraPayload = {
+      date_of_birth: quickCustDob.trim() || null,
+      address: quickCustAddress.trim(),
+      gender: quickCustGender.trim(),
+      email: quickCustEmail.trim(),
+      notes: quickCustNotes.trim(),
+    };
+
     if (isLocal) {
       const created = addLocalCustomer({
-        full_name: quickCustName.trim(),
-        phone: quickCustPhone.trim(),
+        full_name: cleanName,
+        phone: cleanPhone,
+        ...extraPayload,
         marketing_consent: true,
       });
       setSelectedCustomer(created);
       setQuickCustName("");
       setQuickCustPhone("");
+      setQuickCustDob("");
+      setQuickCustAddress("");
+      setQuickCustGender("");
+      setQuickCustEmail("");
+      setQuickCustNotes("");
       setCustomerModal(false);
+      setSearchTerm("");
       showToast("success", "Customer added & selected");
       return;
     }
@@ -273,8 +361,9 @@ export default function BillingScreen() {
       .from("customers")
       .insert({
         salon_id: activeSalon.id,
-        full_name: quickCustName.trim(),
-        phone: quickCustPhone.trim(),
+        full_name: cleanName,
+        phone: cleanPhone,
+        ...extraPayload,
         marketing_consent: true,
       })
       .select("*")
@@ -286,7 +375,13 @@ export default function BillingScreen() {
     setSelectedCustomer(data as Customer);
     setQuickCustName("");
     setQuickCustPhone("");
+    setQuickCustDob("");
+    setQuickCustAddress("");
+    setQuickCustGender("");
+    setQuickCustEmail("");
+    setQuickCustNotes("");
     setCustomerModal(false);
+    setSearchTerm("");
     showToast("success", "Customer added & selected");
     await qc.invalidateQueries({ queryKey: ["customers", activeSalon.id] });
   }
@@ -306,8 +401,16 @@ export default function BillingScreen() {
   }
 
   async function confirmPayment() {
+    if (inspectReadOnly) {
+      showToast("info", "Read-only inspect mode — tap Allow edits to create bills");
+      return;
+    }
     if (cart.length === 0) return;
     setSubmitting(true);
+    const itemsForSave = cart.map((item) => ({
+      ...item,
+      tax_rate: taxEnabled ? item.tax_rate : 0,
+    }));
     const paymentPayload = payments
       .map((pay) => ({
         method: pay.method,
@@ -323,7 +426,7 @@ export default function BillingScreen() {
     if (isLocal) {
       const localBill = createLocalBill({
         customer_id: selectedCustomer?.id ?? null,
-        items: cart,
+        items: itemsForSave,
         payments: paymentPayload,
         discount_type: discountType,
         discount_value: Number(discountValue) || 0,
@@ -338,7 +441,6 @@ export default function BillingScreen() {
       setStep("recorded");
       setCart([]);
       setDiscountValue("0");
-      setDiscountOpen(false);
       setNotes("");
       setSelectedCustomer(null);
       setSplitMode(false);
@@ -351,12 +453,13 @@ export default function BillingScreen() {
     const { data, error } = await supabase.rpc("create_catalog_bill", {
       p_salon_id: activeSalon.id,
       p_customer_id: selectedCustomer?.id ?? null,
-      p_items: cart,
+      p_items: itemsForSave,
       p_payments: paymentPayload,
       p_discount_type: discountType,
       p_discount_value: Number(discountValue) || 0,
       p_notes: notes,
       p_idempotency_key: idempotencyKey,
+      p_apply_tax: taxEnabled,
     });
     setSubmitting(false);
     if (error) {
@@ -369,7 +472,6 @@ export default function BillingScreen() {
     setStep("recorded");
     setCart([]);
     setDiscountValue("0");
-    setDiscountOpen(false);
     setNotes("");
     setSelectedCustomer(null);
     setSplitMode(false);
@@ -382,17 +484,28 @@ export default function BillingScreen() {
     ]);
   }
 
+  const trimmedSearch = searchTerm.trim();
+  const searchDigits = trimmedSearch.replace(/\D/g, "");
+  const isPhoneSearch = searchDigits.length >= 3 && searchDigits.length >= trimmedSearch.length - 2;
   const filteredCustomers = customers.filter(
     (c) =>
-      !searchTerm.trim() ||
-      c.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.phone.includes(searchTerm.trim()),
+      !trimmedSearch ||
+      c.full_name.toLowerCase().includes(trimmedSearch.toLowerCase()) ||
+      c.phone.includes(trimmedSearch) ||
+      (searchDigits.length >= 3 && c.phone.replace(/\D/g, "").includes(searchDigits)),
   );
+  const hasExactCustomerMatch =
+    trimmedSearch.length >= 3 &&
+    customers.some(
+      (c) =>
+        (searchDigits.length >= 5 && c.phone.replace(/\D/g, "") === searchDigits) ||
+        c.full_name.toLowerCase() === trimmedSearch.toLowerCase(),
+    );
   const upiSelected = payments.some((payment) => payment.method === "upi");
   const upiAmount = splitMode
     ? payments
-        .filter((payment) => payment.method === "upi")
-        .reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
+      .filter((payment) => payment.method === "upi")
+      .reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
     : payments[0]?.method === "upi"
       ? payments[0].amount === ""
         ? totals.totalAmount
@@ -435,13 +548,40 @@ export default function BillingScreen() {
                 }}
               />
               <Button
-                title="Share on WhatsApp"
+                title={
+                  activeSalon?.whatsapp_cloud_enabled
+                    ? "Send bill on WhatsApp (Cloud API)"
+                    : "Send bill on WhatsApp"
+                }
                 variant="outline"
                 onPress={() => {
                   if (!activeSalon) return;
                   const phone = recordedBill.customers?.phone?.replace(/[^0-9]/g, "") ?? "";
-                  const text = encodeURIComponent(buildWhatsAppBillText(activeSalon, recordedBill));
-                  void Linking.openURL(phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`);
+                  const bodyText = buildWhatsAppBillText(activeSalon, recordedBill);
+                  if (activeSalon.whatsapp_cloud_enabled && phone) {
+                    void supabase.functions
+                      .invoke("whatsapp-send", {
+                        body: {
+                          salon_id: activeSalon.id,
+                          to: phone,
+                          message: bodyText,
+                          bill_id: recordedBill.id,
+                        },
+                      })
+                      .then(({ error: waErr }) => {
+                        if (waErr) {
+                          const text = encodeURIComponent(bodyText);
+                          void Linking.openURL(`https://wa.me/${phone}?text=${text}`);
+                        } else {
+                          showToast("success", "Bill sent via WhatsApp Cloud API");
+                        }
+                      });
+                    return;
+                  }
+                  const text = encodeURIComponent(bodyText);
+                  void Linking.openURL(
+                    phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`,
+                  );
                 }}
               />
               <Button
@@ -655,12 +795,71 @@ export default function BillingScreen() {
       }
     >
       <View className="gap-4">
-        <Input
-          value={searchTerm}
-          onChangeText={setSearchTerm}
-          placeholder="Search customer or phone"
-          leftIcon="search"
-        />
+        <View className="gap-1">
+          <Input
+            value={searchTerm}
+            onChangeText={setSearchTerm}
+            placeholder="Search customer or type 5 digits of phone"
+            leftIcon="search"
+          />
+          {trimmedSearch.length >= 3 && (filteredCustomers.length > 0 || !hasExactCustomerMatch) && (
+            <Card className="p-2">
+              {filteredCustomers.slice(0, 5).map((cust) => {
+                const phoneMatch =
+                  searchDigits.length >= 5 && cust.phone.replace(/\D/g, "").includes(searchDigits);
+                return (
+                  <Pressable
+                    key={cust.id}
+                    onPress={() => {
+                      setSelectedCustomer(cust);
+                      setSearchTerm("");
+                    }}
+                    style={{
+                      borderBottomColor: p.border,
+                      backgroundColor: phoneMatch ? p.accentSoft : "transparent",
+                    }}
+                    className="flex-row items-center justify-between rounded-lg border-b px-2 py-2.5 last:border-b-0 active:opacity-75"
+                  >
+                    <View className="min-w-0 flex-1 pr-2">
+                      <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>
+                        {cust.full_name}
+                      </Text>
+                      <Text style={[tabularStyle, { color: phoneMatch ? p.accentText : p.muted }]} className="text-xs">
+                        {cust.phone}
+                      </Text>
+                    </View>
+                    <Text style={{ color: p.accentText }} className="text-xs font-medium">
+                      {phoneMatch ? "Mobile match" : "Auto-fill"}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              {!hasExactCustomerMatch && (
+                <Pressable
+                  onPress={() => {
+                    if (isPhoneSearch) {
+                      setQuickCustPhone(searchDigits);
+                      setQuickCustName("");
+                    } else {
+                      setQuickCustName(trimmedSearch);
+                      setQuickCustPhone("");
+                    }
+                    setCustomerModal(true);
+                  }}
+                  className="flex-row items-center justify-between px-2 py-2.5 active:opacity-75"
+                >
+                  <View className="flex-row items-center gap-2">
+                    <Icon name="plus" size={14} color={p.accentText} />
+                    <Text style={{ color: p.accentText }} className="text-xs font-medium">
+                      Add new customer{isPhoneSearch ? ` (${searchDigits})` : ` "${trimmedSearch}"`}
+                    </Text>
+                  </View>
+                  <Icon name="chevronRight" size={14} color={p.accentText} />
+                </Pressable>
+              )}
+            </Card>
+          )}
+        </View>
 
         {/* Selected Customer Card */}
         <Card className="p-4">
@@ -691,23 +890,25 @@ export default function BillingScreen() {
         </Card>
 
         <View className="gap-2">
-          <View className="flex-row gap-2">
-            {(["services", "products"] as const).map((catalog) => (
-              <Pressable
-                key={catalog}
-                onPress={() => setCatalogTab(catalog)}
-                style={{
-                  backgroundColor: catalogTab === catalog ? p.accent : p.surface,
-                  borderColor: catalogTab === catalog ? p.accent : p.border,
-                }}
-                className="flex-1 items-center rounded-lg border px-3 py-2 active:opacity-85"
-              >
-                <Text style={{ color: catalogTab === catalog ? "#FFFFFF" : p.ink }} className="text-sm font-medium capitalize">
-                  {catalog}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          {showProductsTab && (
+            <View className="flex-row gap-2">
+              {(["services", "products"] as const).map((catalog) => (
+                <Pressable
+                  key={catalog}
+                  onPress={() => setCatalogTab(catalog)}
+                  style={{
+                    backgroundColor: catalogTab === catalog ? p.accent : p.surface,
+                    borderColor: catalogTab === catalog ? p.accent : p.border,
+                  }}
+                  className="flex-1 items-center rounded-lg border px-3 py-2 active:opacity-85"
+                >
+                  <Text style={{ color: catalogTab === catalog ? p.onAccent : p.ink }} className="text-sm font-medium capitalize">
+                    {catalog}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           {catalogTab === "services" ? (
             <>
@@ -717,13 +918,57 @@ export default function BillingScreen() {
                   <Text style={{ color: p.accentText }} className="text-xs font-medium">Browse all</Text>
                 </Pressable>
               </View>
-              {services.length === 0 ? (
+              {serviceCategories.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+                >
+                  <Pressable
+                    onPress={() => setSelectedCategoryId("all")}
+                    style={{
+                      backgroundColor: selectedCategoryId === "all" ? p.accent : p.surface,
+                      borderColor: selectedCategoryId === "all" ? p.accent : p.border,
+                    }}
+                    className="rounded-full border px-3.5 py-1.5"
+                  >
+                    <Text
+                      style={{ color: selectedCategoryId === "all" ? p.onAccent : p.ink }}
+                      className="text-xs font-medium"
+                    >
+                      All Services
+                    </Text>
+                  </Pressable>
+                  {serviceCategories.map((cat) => {
+                    const active = selectedCategoryId === cat.id;
+                    return (
+                      <Pressable
+                        key={cat.id}
+                        onPress={() => setSelectedCategoryId(cat.id)}
+                        style={{
+                          backgroundColor: active ? p.accent : p.surface,
+                          borderColor: active ? p.accent : p.border,
+                        }}
+                        className="rounded-full border px-3.5 py-1.5"
+                      >
+                        <Text
+                          style={{ color: active ? p.onAccent : p.ink }}
+                          className="text-xs font-medium"
+                        >
+                          {cat.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              )}
+              {visibleServices.length === 0 ? (
                 <Card>
                   <Text style={{ color: p.muted }} className="text-xs">
-                    No active services yet. Add services in Services &amp; pricing first
+                    No active services in this category. Add services in Services &amp; pricing first
                   </Text>
                 </Card>
-              ) : services.map((svc) => {
+              ) : visibleServices.map((svc) => {
                 const catalogId = `service:${svc.id}`;
                 const qty = getQty(catalogId);
                 return (
@@ -848,20 +1093,16 @@ export default function BillingScreen() {
               {formatCurrency(totals.subtotal, currency)}
             </Text>
           </View>
-          <View className="flex-row items-center justify-between">
-            <Text style={{ color: p.secondary }} className="text-xs">
-              Discount
-            </Text>
-            <Pressable onPress={() => setDiscountOpen((v) => !v)} className="active:opacity-70">
-              <Text style={[tabularStyle, { color: p.accentText }]} className="text-xs font-medium">
-                {totals.discountAmount > 0
-                  ? `-${formatCurrency(totals.discountAmount, currency)}`
-                  : "Add discount"}
+          <View className="gap-2">
+            <View className="flex-row items-center justify-between">
+              <Text style={{ color: p.secondary }} className="text-xs">
+                Manual discount
               </Text>
-            </Pressable>
-          </View>
-          {discountOpen && (
-            <View className="my-1 flex-row items-center gap-2">
+              <Text style={[tabularStyle, { color: totals.discountAmount > 0 ? p.danger : p.muted }]} className="text-xs font-medium">
+                {totals.discountAmount > 0 ? `-${formatCurrency(totals.discountAmount, currency)}` : formatCurrency(0, currency)}
+              </Text>
+            </View>
+            <View className="flex-row items-center gap-2">
               {(["fixed", "percent"] as const).map((dt) => (
                 <Pressable
                   key={dt}
@@ -869,7 +1110,7 @@ export default function BillingScreen() {
                   style={{ backgroundColor: discountType === dt ? p.accent : p.surfaceAlt }}
                   className="rounded-lg px-3 py-2 active:opacity-80"
                 >
-                  <Text style={{ color: discountType === dt ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
+                  <Text style={{ color: discountType === dt ? p.onAccent : p.ink }} className="text-xs font-medium">
                     {dt === "fixed" ? "₹" : "%"}
                   </Text>
                 </Pressable>
@@ -878,22 +1119,40 @@ export default function BillingScreen() {
                 value={discountValue}
                 onChangeText={setDiscountValue}
                 keyboardType="decimal-pad"
-                placeholder="0"
+                placeholder={discountType === "fixed" ? "e.g. 20 or 30" : "e.g. 10"}
                 containerClassName="flex-1"
               />
             </View>
-          )}
-          <View className="flex-row justify-between">
-            <Text style={{ color: p.secondary }} className="text-xs">
-              Tax
-            </Text>
+          </View>
+          <View className="flex-row items-center justify-between">
+            <Pressable
+              onPress={() => setTaxEnabled((v) => !v)}
+              className="flex-row items-center gap-2 active:opacity-70"
+            >
+              <Text style={{ color: p.secondary }} className="text-xs">
+                Tax
+              </Text>
+              <View
+                style={{
+                  backgroundColor: taxEnabled ? p.accentSoft : p.surfaceAlt,
+                }}
+                className="rounded-md px-2 py-1"
+              >
+                <Text
+                  style={{ color: taxEnabled ? p.accentText : p.muted }}
+                  className="text-xs font-medium"
+                >
+                  {taxEnabled ? "ON" : "OFF"}
+                </Text>
+              </View>
+            </Pressable>
             <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">
               {formatCurrency(totals.taxAmount, currency)}
             </Text>
           </View>
           <View style={{ borderTopColor: p.border }} className="mt-1 flex-row justify-between border-t pt-3">
             <Text style={{ color: p.ink }} className="text-sm font-medium">
-              Total
+              Total ({cart.reduce((s, c) => s + c.quantity, 0)} items)
             </Text>
             <Text style={[tabularStyle, { color: p.ink }]} className="text-base font-medium">
               {formatCurrency(totals.totalAmount, currency)}
@@ -902,9 +1161,13 @@ export default function BillingScreen() {
         </Card>
 
         <Button
-          title={`Continue · ${formatCurrency(totals.totalAmount, currency)}`}
+          title={
+            inspectReadOnly
+              ? "Read-only inspect mode"
+              : `Checkout · ${cart.reduce((s, c) => s + c.quantity, 0)} items · ${formatCurrency(totals.totalAmount, currency)}`
+          }
           size="lg"
-          disabled={cart.length === 0}
+          disabled={cart.length === 0 || inspectReadOnly}
           onPress={() => setStep("payment")}
         />
       </View>
@@ -950,8 +1213,45 @@ export default function BillingScreen() {
             <Text style={{ color: p.ink }} className="text-sm font-medium">
               Quick add new customer
             </Text>
-            <Input value={quickCustName} onChangeText={setQuickCustName} placeholder="Full name" />
-            <Input value={quickCustPhone} onChangeText={setQuickCustPhone} placeholder="Phone number" keyboardType="phone-pad" />
+            <Input value={quickCustName} onChangeText={setQuickCustName} placeholder="Full name *" />
+            <Input value={quickCustPhone} onChangeText={setQuickCustPhone} placeholder="Mobile number *" keyboardType="phone-pad" />
+            {fieldCfg?.gender && fieldCfg.gender !== "off" && (
+              <Input
+                value={quickCustGender}
+                onChangeText={setQuickCustGender}
+                placeholder={`Gender${fieldCfg.gender === "required" ? " *" : ""}`}
+              />
+            )}
+            {fieldCfg?.date_of_birth && fieldCfg.date_of_birth !== "off" && (
+              <Input
+                value={quickCustDob}
+                onChangeText={setQuickCustDob}
+                placeholder={`Date of birth (YYYY-MM-DD)${fieldCfg.date_of_birth === "required" ? " *" : ""}`}
+              />
+            )}
+            {fieldCfg?.address && fieldCfg.address !== "off" && (
+              <Input
+                value={quickCustAddress}
+                onChangeText={setQuickCustAddress}
+                placeholder={`Address${fieldCfg.address === "required" ? " *" : ""}`}
+              />
+            )}
+            {fieldCfg?.email && fieldCfg.email !== "off" && (
+              <Input
+                value={quickCustEmail}
+                onChangeText={setQuickCustEmail}
+                placeholder={`Email${fieldCfg.email === "required" ? " *" : ""}`}
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+            )}
+            {fieldCfg?.notes && fieldCfg.notes !== "off" && (
+              <Input
+                value={quickCustNotes}
+                onChangeText={setQuickCustNotes}
+                placeholder={`Notes${fieldCfg.notes === "required" ? " *" : ""}`}
+              />
+            )}
             <Button title="Add & select" size="sm" onPress={() => void quickAddCustomer()} />
           </View>
         </View>

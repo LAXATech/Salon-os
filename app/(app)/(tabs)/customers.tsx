@@ -23,6 +23,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 
 export default function CustomersScreen() {
   const activeSalon = useAppStore((s) => s.activeSalon);
+  const inspectReadOnly = useAppStore((s) => s.inspectReadOnly);
   const showToast = useAppStore((s) => s.showToast);
   const localCustomers = useLocalCatalogStore((s) => s.customers);
   const localBills = useLocalCatalogStore((s) => s.bills);
@@ -32,6 +33,11 @@ export default function CustomersScreen() {
   const qc = useQueryClient();
   const isLocal = !activeSalon;
   const currency = activeSalon?.currency ?? "INR";
+  const fieldCfg = activeSalon?.customer_field_config;
+  const showField = (key: "date_of_birth" | "address" | "gender" | "email" | "notes") =>
+    !fieldCfg || fieldCfg[key] !== "off";
+  const isFieldRequired = (key: "date_of_birth" | "address" | "gender" | "email" | "notes") =>
+    fieldCfg?.[key] === "required";
 
   const [search, setSearch] = useState("");
   const [selectedCatId, setSelectedCatId] = useState<string | null>(null);
@@ -43,6 +49,7 @@ export default function CustomersScreen() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
+  const [gender, setGender] = useState("");
   const [dob, setDob] = useState("");
   const [notes, setNotes] = useState("");
   const [consent, setConsent] = useState(true);
@@ -96,12 +103,12 @@ export default function CustomersScreen() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("bills")
-        .select("*")
+        .select("*, bill_items(item_name)")
         .eq("customer_id", detailCustomer!.id)
         .order("created_at", { ascending: false })
         .limit(30);
       if (error) throw error;
-      return data as Bill[];
+      return data as Array<Bill & { bill_items?: Array<{ item_name: string }> }>;
     },
   });
 
@@ -117,6 +124,7 @@ export default function CustomersScreen() {
     setPhone("");
     setEmail("");
     setAddress("");
+    setGender("");
     setDob("");
     setNotes("");
     setConsent(true);
@@ -130,6 +138,7 @@ export default function CustomersScreen() {
     setPhone(c.phone);
     setEmail(c.email);
     setAddress(c.address);
+    setGender(c.gender ?? "");
     setDob(c.date_of_birth ?? "");
     setNotes(c.notes);
     setConsent(c.marketing_consent);
@@ -139,11 +148,36 @@ export default function CustomersScreen() {
   }
 
   async function saveCustomer() {
+    if (inspectReadOnly) {
+      showToast("info", "Read-only inspect mode — tap Allow edits to modify");
+      return;
+    }
+    if (isFieldRequired("gender") && !gender.trim()) {
+      showToast("error", "Gender is required");
+      return;
+    }
+    if (isFieldRequired("date_of_birth") && !dob.trim()) {
+      showToast("error", "Date of birth is required");
+      return;
+    }
+    if (isFieldRequired("address") && !address.trim()) {
+      showToast("error", "Address is required");
+      return;
+    }
+    if (isFieldRequired("email") && !email.trim()) {
+      showToast("error", "Email is required");
+      return;
+    }
+    if (isFieldRequired("notes") && !notes.trim()) {
+      showToast("error", "Notes are required");
+      return;
+    }
     const parsed = customerSchema.safeParse({
       full_name: fullName,
       phone,
       email,
       address,
+      gender,
       date_of_birth: dob || undefined,
       notes,
       marketing_consent: consent,
@@ -233,7 +267,7 @@ export default function CustomersScreen() {
               }}
               className="rounded-lg border px-3 py-2 active:opacity-80"
             >
-              <Text style={{ color: selectedCatId === null ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
+              <Text style={{ color: selectedCatId === null ? p.onAccent : p.ink }} className="text-xs font-medium">
                 All customers
               </Text>
             </Pressable>
@@ -249,7 +283,7 @@ export default function CustomersScreen() {
                   }}
                   className="rounded-lg border px-3 py-2 active:opacity-80"
                 >
-                  <Text style={{ color: active ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
+                  <Text style={{ color: active ? p.onAccent : p.ink }} className="text-xs font-medium">
                     {cat.name}
                   </Text>
                 </Pressable>
@@ -344,10 +378,53 @@ export default function CustomersScreen() {
           )}
           <Input label="Customer name" required value={fullName} onChangeText={setFullName} placeholder="e.g. Ananya Raj" />
           <Input label="Phone number" required value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+91 98765 43210" />
-          <Input label="Email (optional)" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-          <Input label="Address" value={address} onChangeText={setAddress} placeholder="Street, City" />
-          <Input label="Date of birth (YYYY-MM-DD)" value={dob} onChangeText={setDob} placeholder="1995-08-15" />
-          <Input label="Customer notes" value={notes} onChangeText={setNotes} multiline placeholder="Preferences, allergies, notes" />
+          {showField("gender") && (
+            <Input
+              label={isFieldRequired("gender") ? "Gender" : "Gender (optional)"}
+              required={isFieldRequired("gender")}
+              value={gender}
+              onChangeText={setGender}
+              placeholder="e.g. Female, Male, Other"
+            />
+          )}
+          {showField("email") && (
+            <Input
+              label={isFieldRequired("email") ? "Email" : "Email (optional)"}
+              required={isFieldRequired("email")}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+          )}
+          {showField("address") && (
+            <Input
+              label={isFieldRequired("address") ? "Address" : "Address (optional)"}
+              required={isFieldRequired("address")}
+              value={address}
+              onChangeText={setAddress}
+              placeholder="Street, City"
+            />
+          )}
+          {showField("date_of_birth") && (
+            <Input
+              label={isFieldRequired("date_of_birth") ? "Date of birth" : "Date of birth (YYYY-MM-DD)"}
+              required={isFieldRequired("date_of_birth")}
+              value={dob}
+              onChangeText={setDob}
+              placeholder="1995-08-15"
+            />
+          )}
+          {showField("notes") && (
+            <Input
+              label={isFieldRequired("notes") ? "Customer notes" : "Customer notes (optional)"}
+              required={isFieldRequired("notes")}
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+              placeholder="Preferences, allergies, notes"
+            />
+          )}
 
           <View className="flex-row items-center justify-between gap-3 py-1">
             <Text style={{ color: p.ink }} className="flex-1 text-sm">
@@ -443,6 +520,9 @@ export default function CustomersScreen() {
                   <Icon name="chevronRight" size={14} color={p.accentText} />
                 </Pressable>
               </View>
+              {!!detailCustomer.gender && (
+                <Text style={{ color: p.secondary }} className="text-xs">Gender: {detailCustomer.gender}</Text>
+              )}
               {!!detailCustomer.email && (
                 <Text style={{ color: p.secondary }} className="text-xs">Email: {detailCustomer.email}</Text>
               )}
@@ -456,26 +536,41 @@ export default function CustomersScreen() {
               {customerBills.length === 0 ? (
                 <Text style={{ color: p.muted }} className="text-xs">No completed bills yet</Text>
               ) : (
-                customerBills.map((b) => (
-                  <Pressable
-                    key={b.id}
-                    onPress={() => {
-                      setDetailCustomer(null);
-                      router.push(`/(app)/invoice/${b.id}` as unknown as Href);
-                    }}
-                    style={{ borderBottomColor: p.border }}
-                    className="flex-row items-center justify-between border-b pb-2 last:border-b-0 last:pb-0 active:opacity-75"
-                  >
-                    <View>
-                      <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">{b.invoice_number}</Text>
-                      <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">{formatShortDate(b.created_at)}</Text>
-                    </View>
-                    <View className="items-end gap-1">
-                      <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">{formatCurrency(b.total_amount, currency)}</Text>
-                      <Badge label={b.payment_status} tone={b.payment_status === "paid" ? "success" : "warning"} />
-                    </View>
-                  </Pressable>
-                ))
+                customerBills.map((b) => {
+                  const itemNames =
+                    "bill_items" in b && Array.isArray(b.bill_items)
+                      ? b.bill_items.map((it) => it.item_name).filter(Boolean)
+                      : [];
+                  return (
+                    <Pressable
+                      key={b.id}
+                      onPress={() => {
+                        setDetailCustomer(null);
+                        router.push(`/(app)/invoice/${b.id}` as unknown as Href);
+                      }}
+                      style={{ borderBottomColor: p.border }}
+                      className="flex-row items-center justify-between border-b pb-2 last:border-b-0 last:pb-0 active:opacity-75"
+                    >
+                      <View className="flex-1 pr-3">
+                        <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">
+                          {formatShortDate(b.created_at)} · {b.invoice_number}
+                        </Text>
+                        <Text style={{ color: p.secondary }} className="mt-0.5 text-xs" numberOfLines={2}>
+                          {itemNames.length > 0 ? itemNames.join(", ") : "Tap to view services"}
+                        </Text>
+                      </View>
+                      <View className="items-end gap-1">
+                        <Text style={[tabularStyle, { color: p.ink }]} className="text-xs font-medium">
+                          {formatCurrency(b.total_amount, currency)}
+                        </Text>
+                        <Badge
+                          label={b.payment_status}
+                          tone={b.payment_status === "paid" ? "success" : "warning"}
+                        />
+                      </View>
+                    </Pressable>
+                  );
+                })
               )}
             </Card>
 

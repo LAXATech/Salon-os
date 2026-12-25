@@ -1,15 +1,19 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Href, router } from "expo-router";
+import { Pressable, Switch, Text, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import { useAuthStore } from "@/stores/auth";
 import { useAppStore } from "@/stores/app";
+import { useDeviceLockStore } from "@/stores/deviceLock";
 import { useTheme } from "@/theme/useTheme";
 import { tabularStyle } from "@/theme/tokens";
 import { formatCurrency, formatShortDate } from "@/lib/math";
-import { SubscriptionPlan } from "@/types/database";
+import { Salon, SubscriptionPlan } from "@/types/database";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
 import { ModalSheet } from "@/components/ui/ModalSheet";
@@ -49,6 +53,9 @@ const FEATURE_FLAG_KEYS = [
 
 export default function SuperAdminScreen() {
   const showToast = useAppStore((s) => s.showToast);
+  const setActiveSalon = useAppStore((s) => s.setActiveSalon);
+  const signOut = useAuthStore((s) => s.signOut);
+  const clearLock = useDeviceLockStore((s) => s.clearLock);
   const p = useTheme();
   const qc = useQueryClient();
 
@@ -56,7 +63,15 @@ export default function SuperAdminScreen() {
   const [cycle, setCycle] = useState<"trial" | "monthly" | "yearly">("monthly");
   const [planId, setPlanId] = useState<string | null>(null);
   const [flags, setFlags] = useState<Record<string, boolean>>({});
+  const [showPlans, setShowPlans] = useState(false);
   const [confirmToggle, setConfirmToggle] = useState<AdminSalonRow | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newSalonName, setNewSalonName] = useState("");
+  const [newSalonPhone, setNewSalonPhone] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [newTaxEnabled, setNewTaxEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const { data, isLoading } = useQuery({
@@ -80,6 +95,64 @@ export default function SuperAdminScreen() {
   function openControls(salon: AdminSalonRow) {
     setSelectedSalon(salon);
     setFlags(salon.feature_flags ?? {});
+    setShowPlans(false);
+  }
+
+  async function inspectSalon(salon: AdminSalonRow) {
+    setBusy(true);
+    const { data: fullSalon, error } = await supabase
+      .from("salons")
+      .select("*")
+      .eq("id", salon.id)
+      .single();
+    setBusy(false);
+    if (error || !fullSalon) {
+      showToast("error", error?.message ?? "Could not load salon");
+      return;
+    }
+    setActiveSalon(fullSalon as Salon, "salon_owner", {
+      allowedFeatures: null,
+      accessMode: "inspect",
+      inspectReadOnly: true,
+    });
+    router.replace("/(app)/(tabs)/dashboard" as unknown as Href);
+  }
+
+  async function createSalonAndOwner() {
+    if (!newSalonName.trim() || !ownerEmail.trim() || ownerPassword.length < 8) {
+      showToast("error", "Enter salon name, owner email, and password (8+ chars)");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data: res, error } = await supabase.functions.invoke("staff-credentials", {
+        body: {
+          action: "create_salon_owner",
+          salon_name: newSalonName.trim(),
+          salon_phone: newSalonPhone.trim(),
+          owner_name: ownerName.trim() || newSalonName.trim(),
+          owner_email: ownerEmail.trim().toLowerCase(),
+          owner_password: ownerPassword,
+          default_tax_enabled: newTaxEnabled,
+        },
+      });
+      if (error) throw error;
+      const payload = res as { error?: string; salon?: Salon } | null;
+      if (payload?.error) throw new Error(payload.error);
+      setCreateOpen(false);
+      setNewSalonName("");
+      setNewSalonPhone("");
+      setOwnerName("");
+      setOwnerEmail("");
+      setOwnerPassword("");
+      setNewTaxEnabled(false);
+      showToast("success", "Salon & owner account created");
+      await qc.invalidateQueries({ queryKey: ["platform_overview"] });
+    } catch (err) {
+      showToast("error", err instanceof Error ? err.message : "Could not create salon");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function confirmStatusChange() {
@@ -138,7 +211,28 @@ export default function SuperAdminScreen() {
   const trialCount = data?.salons.filter((s) => (s.plan_name ?? "").toLowerCase() === "basic").length ?? 0;
 
   return (
-    <ScreenShell title="Platform overview" subtitle="Super Admin console" showBack>
+    <ScreenShell
+      title="VN Company Console"
+      subtitle="Full A-to-Z salon & owner oversight"
+      rightSlot={
+        <View className="flex-row items-center gap-2">
+          <Button title="+ Salon" size="sm" onPress={() => setCreateOpen(true)} />
+          <Pressable
+            onPress={() => {
+              void (async () => {
+                await clearLock();
+                await signOut();
+                router.replace("/login");
+              })();
+            }}
+            style={{ backgroundColor: p.surfaceAlt }}
+            className="h-9 items-center justify-center rounded-lg px-3 active:opacity-75"
+          >
+            <Icon name="logout" size={16} color={p.ink} />
+          </Pressable>
+        </View>
+      }
+    >
       {isLoading || !data ? (
         <View className="gap-3">
           <SkeletonCard lines={2} />
@@ -170,10 +264,23 @@ export default function SuperAdminScreen() {
                   <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs">
                     {s.plan_name ?? "No plan"} · Expires {formatShortDate(s.expires_at)}
                   </Text>
-                  <View className="mt-2 flex-row gap-3">
-                    <Pressable onPress={() => openControls(s)} className="active:opacity-70">
+                  <View className="mt-2 flex-row flex-wrap gap-3">
+                    <Pressable
+                      onPress={() => router.push(`/(app)/salon-inspect/${s.id}` as unknown as Href)}
+                      className="active:opacity-70"
+                    >
                       <Text style={{ color: p.accentText }} className="text-xs font-medium">
-                        Manage controls
+                        Inspect (Back view)
+                      </Text>
+                    </Pressable>
+                    <Pressable onPress={() => void inspectSalon(s)} className="active:opacity-70">
+                      <Text style={{ color: p.ink }} className="text-xs font-medium">
+                        Front view
+                      </Text>
+                    </Pressable>
+                    <Pressable onPress={() => openControls(s)} className="active:opacity-70">
+                      <Text style={{ color: p.secondary }} className="text-xs font-medium">
+                        Controls
                       </Text>
                     </Pressable>
                     <Pressable onPress={() => setConfirmToggle(s)} className="active:opacity-70">
@@ -208,43 +315,6 @@ export default function SuperAdminScreen() {
         <View className="gap-4 pb-4">
           <View className="gap-2">
             <Text style={{ color: p.secondary }} className="text-xs font-medium">
-              Assign subscription plan
-            </Text>
-            <View className="flex-row gap-2">
-              {(["trial", "monthly", "yearly"] as const).map((c) => (
-                <Pressable
-                  key={c}
-                  onPress={() => setCycle(c)}
-                  style={{ backgroundColor: cycle === c ? p.accent : p.surfaceAlt }}
-                  className="flex-1 rounded-lg py-2 active:opacity-80"
-                >
-                  <Text style={{ color: cycle === c ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
-                    {c}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            {plans.map((pl) => (
-              <Pressable
-                key={pl.id}
-                onPress={() => setPlanId(pl.id)}
-                style={{
-                  backgroundColor: planId === pl.id ? p.accentSoft : p.surface,
-                  borderColor: planId === pl.id ? p.accent : p.border,
-                }}
-                className="rounded-xl border p-3 active:opacity-80"
-              >
-                <Text style={{ color: p.ink }} className="text-sm font-medium">{pl.name}</Text>
-                <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
-                  {formatCurrency(pl.monthly_price)}/mo · {formatCurrency(pl.yearly_price)}/yr · Up to {pl.max_staff} staff
-                </Text>
-              </Pressable>
-            ))}
-            <Button title="Assign plan" onPress={() => void assignPlan()} disabled={!planId} loading={busy} />
-          </View>
-
-          <View style={{ borderTopColor: p.border }} className="gap-2 border-t pt-3">
-            <Text style={{ color: p.secondary }} className="text-xs font-medium">
               Feature flags
             </Text>
             {FEATURE_FLAG_KEYS.map((ff) => {
@@ -266,13 +336,62 @@ export default function SuperAdminScreen() {
                     }}
                     className="h-5 w-5 items-center justify-center rounded-md border"
                   >
-                    {checked && <Icon name="check" size={12} color="#FFFFFF" />}
+                    {checked && <Icon name="check" size={12} color={p.onAccent} />}
                   </View>
                   <Text style={{ color: p.ink }} className="text-sm font-medium">{ff.label}</Text>
                 </Pressable>
               );
             })}
             <Button title="Save feature flags" variant="outline" onPress={() => void saveFeatureFlags()} loading={busy} />
+          </View>
+
+          <View style={{ borderTopColor: p.border }} className="gap-2 border-t pt-3">
+            <Pressable
+              onPress={() => setShowPlans((v) => !v)}
+              className="flex-row items-center justify-between py-1 active:opacity-70"
+            >
+              <Text style={{ color: p.secondary }} className="text-xs font-medium">
+                Subscription plan (optional)
+              </Text>
+              <Text style={{ color: p.accentText }} className="text-xs font-medium">
+                {showPlans ? "Hide" : "Manage"}
+              </Text>
+            </Pressable>
+            {showPlans && (
+              <View className="gap-2">
+                <View className="flex-row gap-2">
+                  {(["trial", "monthly", "yearly"] as const).map((c) => (
+                    <Pressable
+                      key={c}
+                      onPress={() => setCycle(c)}
+                      style={{ backgroundColor: cycle === c ? p.accent : p.surfaceAlt }}
+                      className="flex-1 rounded-lg py-2 active:opacity-80"
+                    >
+                      <Text style={{ color: cycle === c ? p.onAccent : p.ink }} className="text-center text-xs font-medium capitalize">
+                        {c}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {plans.map((pl) => (
+                  <Pressable
+                    key={pl.id}
+                    onPress={() => setPlanId(pl.id)}
+                    style={{
+                      backgroundColor: planId === pl.id ? p.accentSoft : p.surface,
+                      borderColor: planId === pl.id ? p.accent : p.border,
+                    }}
+                    className="rounded-xl border p-3 active:opacity-80"
+                  >
+                    <Text style={{ color: p.ink }} className="text-sm font-medium">{pl.name}</Text>
+                    <Text style={[tabularStyle, { color: p.muted }]} className="text-xs">
+                      {formatCurrency(pl.monthly_price)}/mo · {formatCurrency(pl.yearly_price)}/yr · Up to {pl.max_staff} staff
+                    </Text>
+                  </Pressable>
+                ))}
+                <Button title="Assign plan" onPress={() => void assignPlan()} disabled={!planId} loading={busy} />
+              </View>
+            )}
           </View>
         </View>
       </ModalSheet>
@@ -291,6 +410,23 @@ export default function SuperAdminScreen() {
         onConfirm={() => void confirmStatusChange()}
         onCancel={() => setConfirmToggle(null)}
       />
+
+      <ModalSheet visible={createOpen} title="Create salon & owner" onClose={() => setCreateOpen(false)}>
+        <View className="gap-3 pb-4">
+          <Input label="Salon name" required value={newSalonName} onChangeText={setNewSalonName} placeholder="e.g. Aura Studio" />
+          <Input label="Salon phone" value={newSalonPhone} onChangeText={setNewSalonPhone} keyboardType="phone-pad" placeholder="+91 98765 43210" />
+          <Input label="Owner name" value={ownerName} onChangeText={setOwnerName} placeholder="Owner full name" />
+          <Input label="Owner email" required value={ownerEmail} onChangeText={setOwnerEmail} autoCapitalize="none" keyboardType="email-address" placeholder="owner@salon.com" />
+          <Input label="Owner password (8+ chars)" required value={ownerPassword} onChangeText={setOwnerPassword} secureTextEntry placeholder="Initial password" />
+          <View className="flex-row items-center justify-between py-1">
+            <Text style={{ color: p.ink }} className="text-sm font-medium">
+              Enable tax by default
+            </Text>
+            <Switch value={newTaxEnabled} onValueChange={setNewTaxEnabled} trackColor={{ true: p.accent }} />
+          </View>
+          <Button title="Create salon & owner" loading={busy} onPress={() => void createSalonAndOwner()} />
+        </View>
+      </ModalSheet>
     </ScreenShell>
   );
 }

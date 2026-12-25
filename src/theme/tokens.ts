@@ -1,5 +1,5 @@
 export interface ThemePalette {
-  mode: "light" | "dark";
+  mode: "light";
   bg: string;
   surface: string;
   surfaceAlt: string;
@@ -10,6 +10,7 @@ export interface ThemePalette {
   accent: string;
   accentSoft: string;
   accentText: string;
+  onAccent: string;
   barInactive: string;
   success: string;
   successSoft: string;
@@ -17,6 +18,12 @@ export interface ThemePalette {
   warningSoft: string;
   danger: string;
   dangerSoft: string;
+  overlay: string;
+  overlayStrong: string;
+  cameraBg: string;
+  cameraInk: string;
+  cameraButtonBg: string;
+  cameraButtonInk: string;
 }
 
 export const spacing = {
@@ -38,11 +45,11 @@ export const radii = {
 } as const;
 
 export const typography = {
-  display: { fontSize: 28, lineHeight: 34, fontWeight: "500" as const },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: "500" as const },
-  section: { fontSize: 16, lineHeight: 22, fontWeight: "500" as const },
+  display: { fontSize: 30, lineHeight: 36, fontWeight: "500" as const },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: "500" as const },
+  section: { fontSize: 18, lineHeight: 24, fontWeight: "500" as const },
+  subtitle: { fontSize: 16, lineHeight: 22, fontWeight: "500" as const },
   body: { fontSize: 14, lineHeight: 20, fontWeight: "400" as const },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: "400" as const },
   meta: { fontSize: 12, lineHeight: 16, fontWeight: "400" as const },
 } as const;
 
@@ -96,6 +103,7 @@ export const lightPalette: ThemePalette = {
   accent: "#B84A2C",
   accentSoft: "#FBECE7",
   accentText: "#8F351C",
+  onAccent: "#FFFFFF",
   barInactive: "#D4D4D8",
   success: "#16794B",
   successSoft: "#EAF5EF",
@@ -103,25 +111,10 @@ export const lightPalette: ThemePalette = {
   warningSoft: "#FAF2E6",
   danger: "#C42B2B",
   dangerSoft: "#FBECEC",
-};
-
-export const darkPalette: ThemePalette = {
-  mode: "dark",
-  bg: "#141415",
-  surface: "#19191B",
-  surfaceAlt: "#232325",
-  border: "#2E2E30",
-  ink: "#EDEDED",
-  secondary: "#A1A1A6",
-  muted: "#85858B",
-  accent: "#C96E4E",
-  accentSoft: "#2C201C",
-  accentText: "#E0977D",
-  barInactive: "#3F3F42",
-  success: "#4CC38A",
-  successSoft: "#162A20",
-  warning: "#E2A336",
-  warningSoft: "#2D2414",
-  danger: "#E5484D",
-  dangerSoft: "#2F191A",
+  overlay: "rgba(0, 0, 0, 0.4)",
+  overlayStrong: "rgba(0, 0, 0, 0.72)",
+  cameraBg: "#0A0A0B",
+  cameraInk: "#FFFFFF",
+  cameraButtonBg: "#FFFFFF",
+  cameraButtonInk: "#171717",
 };

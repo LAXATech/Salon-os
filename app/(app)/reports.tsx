@@ -6,6 +6,7 @@ import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
 import { paymentMethodColors, pickSeriesColor, tabularStyle } from "@/theme/tokens";
 import { formatCurrency } from "@/lib/math";
+import { csvCell, escapeHtml } from "@/lib/sanitize";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -83,7 +84,7 @@ export default function ReportsScreen() {
       ["Payment Method", "Count", "Total"],
       ...data.by_payment.map((pm) => [pm.method, String(pm.count), String(pm.total)]),
     ];
-    const csv = rows.map((r) => r.map((v) => `"${v.replaceAll('"', '""')}"`).join(",")).join("\n");
+    const csv = rows.map((r) => r.map((v) => csvCell(v)).join(",")).join("\n");
 
     if (Platform.OS === "web") {
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -113,20 +114,20 @@ export default function ReportsScreen() {
   async function exportPdf() {
     if (!data || !activeSalon) return;
     const html = `<html><body style="font-family:sans-serif;padding:24px;">
-      <h1>${activeSalon.name} — Sales Report</h1>
-      <p>Period: ${startDate} to ${endDate}</p>
+      <h1>${escapeHtml(activeSalon.name)} — Sales Report</h1>
+      <p>Period: ${escapeHtml(startDate)} to ${escapeHtml(endDate)}</p>
       <h2>Summary</h2>
       <ul>
-        <li>Gross Sales: ${formatCurrency(data.summary.gross_sales, currency)}</li>
-        <li>Collected: ${formatCurrency(data.summary.collected, currency)}</li>
-        <li>Outstanding Dues: ${formatCurrency(data.summary.outstanding_dues, currency)}</li>
-        <li>Discounts: ${formatCurrency(data.summary.discounts, currency)}</li>
-        <li>Refunds: ${formatCurrency(data.summary.refunds, currency)}</li>
+        <li>Gross Sales: ${escapeHtml(formatCurrency(data.summary.gross_sales, currency))}</li>
+        <li>Collected: ${escapeHtml(formatCurrency(data.summary.collected, currency))}</li>
+        <li>Outstanding Dues: ${escapeHtml(formatCurrency(data.summary.outstanding_dues, currency))}</li>
+        <li>Discounts: ${escapeHtml(formatCurrency(data.summary.discounts, currency))}</li>
+        <li>Refunds: ${escapeHtml(formatCurrency(data.summary.refunds, currency))}</li>
       </ul>
       <h2>Top Services</h2>
       <table border="1" cellspacing="0" cellpadding="6" width="100%">
         <tr><th>Service</th><th>Qty</th><th>Revenue</th></tr>
-        ${data.by_service.map((s) => `<tr><td>${s.item_name}</td><td>${s.quantity}</td><td>${formatCurrency(s.revenue, currency)}</td></tr>`).join("")}
+        ${data.by_service.map((s) => `<tr><td>${escapeHtml(s.item_name)}</td><td>${escapeHtml(String(s.quantity))}</td><td>${escapeHtml(formatCurrency(s.revenue, currency))}</td></tr>`).join("")}
       </table>
     </body></html>`;
 
@@ -195,7 +196,7 @@ export default function ReportsScreen() {
                 }}
                 className="rounded-lg border px-3 py-2 active:opacity-80"
               >
-                <Text style={{ color: tab === tItem ? "#FFFFFF" : p.ink }} className="text-xs font-medium capitalize">
+                <Text style={{ color: tab === tItem ? p.onAccent : p.ink }} className="text-xs font-medium capitalize">
                   {tItem}
                 </Text>
               </Pressable>

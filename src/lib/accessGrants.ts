@@ -6,73 +6,93 @@ export interface FeatureOption {
   description: string;
   route: string;
   tab: boolean;
+  core: boolean;
 }
 
 export const SALON_FEATURE_OPTIONS: FeatureOption[] = [
   {
-    key: "dashboard",
-    label: "Dashboard",
-    description: "Sales overview, KPIs & recent transactions",
-    route: "/(app)/(tabs)/dashboard",
-    tab: true,
-  },
-  {
     key: "billing",
-    label: "Smart Billing",
-    description: "Create bills, payments, refunds & PDF invoices",
+    label: "Billing",
+    description: "Quick checkout, flat discounts, tax toggle & WhatsApp bills",
     route: "/(app)/(tabs)/billing",
     tab: true,
+    core: true,
   },
   {
     key: "customers",
-    label: "Customer CRM",
-    description: "Customer profiles, visit history & categories",
+    label: "Customers",
+    description: "Customer profiles, visit dates & full service history",
     route: "/(app)/(tabs)/customers",
     tab: true,
+    core: true,
   },
   {
     key: "services",
-    label: "Services & Pricing",
-    description: "Manage salon services, combos & pricing",
+    label: "Services",
+    description: "Categories, services & pricing menu",
     route: "/(app)/services",
     tab: false,
+    core: true,
+  },
+  {
+    key: "daybook",
+    label: "Daybook & Payouts",
+    description: "Daily collections, payouts & cash history",
+    route: "/(app)/daybook",
+    tab: false,
+    core: true,
+  },
+  {
+    key: "reports",
+    label: "Reports",
+    description: "Daily/monthly sales & service-wise history",
+    route: "/(app)/reports",
+    tab: false,
+    core: true,
+  },
+  {
+    key: "settings",
+    label: "Bill Settings",
+    description: "Logo, contact, socials, tax default & customer fields",
+    route: "/(app)/(tabs)/settings",
+    tab: true,
+    core: true,
+  },
+  {
+    key: "dashboard",
+    label: "Home Dashboard",
+    description: "Overview KPIs, charts & recent bills",
+    route: "/(app)/(tabs)/dashboard",
+    tab: true,
+    core: false,
   },
   {
     key: "inventory",
     label: "Products & Inventory",
-    description: "Products, stock, suppliers, purchases, and returns",
+    description: "Retail stock, suppliers, purchases & returns",
     route: "/(app)/inventory",
     tab: false,
+    core: false,
   },
   {
     key: "staff",
-    label: "Staff & GPS Attendance",
-    description: "GPS check-in/out, leave & attendance",
+    label: "GPS Attendance",
+    description: "Staff check-in/out, leave & attendance",
     route: "/(app)/(tabs)/staff",
     tab: true,
+    core: false,
   },
   {
     key: "marketing",
-    label: "WhatsApp Marketing",
-    description: "Campaigns, reminders & WhatsApp sharing",
+    label: "WhatsApp Campaigns",
+    description: "Bulk promotional campaigns & recall reminders",
     route: "/(app)/marketing",
     tab: false,
-  },
-  {
-    key: "reports",
-    label: "Sales Reports",
-    description: "Daily/monthly sales, staff & service reports",
-    route: "/(app)/reports",
-    tab: false,
-  },
-  {
-    key: "settings",
-    label: "Salon Settings",
-    description: "Salon profile, tax & geofence configuration",
-    route: "/(app)/(tabs)/settings",
-    tab: true,
+    core: false,
   },
 ];
+
+export const CORE_FEATURE_OPTIONS = SALON_FEATURE_OPTIONS.filter((opt) => opt.core);
 
 /**
  * Extracts a normalized access code (e.g. SLN-AB12-CD34) from either a raw code

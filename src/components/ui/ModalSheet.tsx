@@ -18,7 +18,8 @@ export function ModalSheet({ visible, title, onClose, children }: PropsWithChild
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        className="flex-1 justify-end bg-black/40 sm:items-center sm:justify-center sm:p-6"
+        style={{ backgroundColor: p.overlay }}
+        className="flex-1 justify-end sm:items-center sm:justify-center sm:p-6"
       >
         <View
           style={{

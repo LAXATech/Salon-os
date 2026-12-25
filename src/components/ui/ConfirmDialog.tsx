@@ -31,12 +31,13 @@ export function ConfirmDialog({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <Pressable
         onPress={onCancel}
-        className="flex-1 items-center justify-center bg-black/40 px-4"
+        style={{ backgroundColor: p.overlay }}
+        className="flex-1 items-center justify-center px-4"
       >
         <Pressable
           onPress={(e) => e.stopPropagation()}
           style={{ backgroundColor: p.surface, borderColor: p.border }}
-          className="w-full max-w-sm rounded-2xl border p-5"
+          className="w-full max-w-sm rounded-xl border p-5"
         >
           <Text style={{ color: p.ink, fontWeight: "500" }} className="text-lg">
             {title}

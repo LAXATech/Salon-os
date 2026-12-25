@@ -11,6 +11,23 @@ export interface Profile {
   created_at: string;
 }
 
+export type CustomerFieldMode = "off" | "optional" | "required";
+
+export interface CustomerFieldConfig {
+  date_of_birth: CustomerFieldMode;
+  address: CustomerFieldMode;
+  gender: CustomerFieldMode;
+  email: CustomerFieldMode;
+  notes: CustomerFieldMode;
+}
+
+export interface EnabledModulesConfig {
+  staff: boolean;
+  inventory: boolean;
+  marketing: boolean;
+  gps_attendance: boolean;
+}
+
 export interface Salon {
   id: string;
   company_id: string | null;
@@ -22,6 +39,7 @@ export interface Salon {
   gst_number: string;
   currency: string;
   default_tax_rate: number;
+  default_tax_enabled?: boolean;
   latitude: number | null;
   longitude: number | null;
   geofence_radius_m: number;
@@ -30,10 +48,53 @@ export interface Salon {
   upi_id: string;
   counter_name: string;
   business_logo_url: string;
+  instagram_url?: string;
+  facebook_url?: string;
+  youtube_url?: string;
   whatsapp_enabled: boolean;
+  whatsapp_cloud_enabled?: boolean;
   stock_enabled: boolean;
+  customer_field_config?: CustomerFieldConfig;
+  enabled_modules?: EnabledModulesConfig;
   feature_flags: Record<string, boolean>;
   created_at: string;
+}
+
+export interface StaffCredential {
+  id: string;
+  salon_id: string;
+  user_id: string;
+  login_id: string;
+  synthetic_email: string;
+  display_name: string;
+  allowed_features: AppFeatureKey[];
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StaffPayout {
+  id: string;
+  salon_id: string;
+  staff_user_id: string | null;
+  staff_name: string;
+  payout_date: string;
+  amount: number;
+  method: "cash" | "upi" | "card" | "bank";
+  notes: string;
+  created_at: string;
+}
+
+export interface DaybookEntry {
+  day: string;
+  bill_count: number;
+  gross_sales: number;
+  cash_collected: number;
+  upi_collected: number;
+  card_collected: number;
+  total_collected: number;
+  payout_total: number;
+  net_cash_flow: number;
 }
 
 export type AppFeatureKey =
@@ -41,6 +102,7 @@ export type AppFeatureKey =
   | "billing"
   | "customers"
   | "services"
+  | "daybook"
   | "staff"
   | "marketing"
   | "inventory"
@@ -106,6 +168,7 @@ export interface Customer {
   phone: string;
   email: string;
   address: string;
+  gender?: string;
   date_of_birth: string | null;
   notes: string;
   marketing_consent: boolean;

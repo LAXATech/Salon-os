@@ -394,7 +394,7 @@ export default function StaffScreen() {
                 style={{ backgroundColor: role === r ? p.accent : p.surfaceAlt }}
                 className="flex-1 rounded-lg py-2 active:opacity-80"
               >
-                <Text style={{ color: role === r ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
+                <Text style={{ color: role === r ? p.onAccent : p.ink }} className="text-center text-xs font-medium capitalize">
                   {r.replace("salon_", "")}
                 </Text>
               </Pressable>

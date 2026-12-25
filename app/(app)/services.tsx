@@ -25,6 +25,8 @@ export default function ServicesScreen() {
   const { open } = useLocalSearchParams<{ open?: string }>();
   const activeSalon = useAppStore((s) => s.activeSalon);
   const activeRole = useAppStore((s) => s.activeRole);
+  const allowedFeatures = useAppStore((s) => s.allowedFeatures);
+  const inspectReadOnly = useAppStore((s) => s.inspectReadOnly);
   const showToast = useAppStore((s) => s.showToast);
   const p = useTheme();
   const qc = useQueryClient();
@@ -38,7 +40,12 @@ export default function ServicesScreen() {
   const importLocalServices = useLocalCatalogStore((s) => s.importServices);
 
   const isLocal = !activeSalon;
-  const canManage = isLocal || activeRole === "salon_owner" || activeRole === "salon_manager";
+  const canManage =
+    !inspectReadOnly &&
+    (isLocal ||
+      activeRole === "salon_owner" ||
+      activeRole === "salon_manager" ||
+      Boolean(allowedFeatures?.includes("services")));
   const currency = activeSalon?.currency ?? "INR";
   const defaultTaxRate = activeSalon?.default_tax_rate ?? 18;
 
@@ -364,7 +371,7 @@ export default function ServicesScreen() {
               }}
               className="rounded-lg border px-3 py-2 active:opacity-80"
             >
-              <Text style={{ color: !selectedCat && !comboOnly ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
+              <Text style={{ color: !selectedCat && !comboOnly ? p.onAccent : p.ink }} className="text-xs font-medium">
                 All
               </Text>
             </Pressable>
@@ -383,7 +390,7 @@ export default function ServicesScreen() {
                   }}
                   className="rounded-lg border px-3 py-2 active:opacity-80"
                 >
-                  <Text style={{ color: active ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
+                  <Text style={{ color: active ? p.onAccent : p.ink }} className="text-xs font-medium">
                     {cat.name}
                   </Text>
                 </Pressable>
@@ -400,7 +407,7 @@ export default function ServicesScreen() {
               }}
               className="rounded-lg border px-3 py-2 active:opacity-80"
             >
-              <Text style={{ color: comboOnly ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
+              <Text style={{ color: comboOnly ? p.onAccent : p.ink }} className="text-xs font-medium">
                 Combos
               </Text>
             </Pressable>

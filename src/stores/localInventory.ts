@@ -9,6 +9,7 @@ import {
   Supplier,
 } from "@/types/database";
 import { applyStockChange, validateReturnQuantity } from "@/lib/inventory";
+import { seriesPalette } from "@/theme/tokens";
 
 const zustandMiddleware: typeof import("zustand/middleware") = require("zustand/middleware");
 const { createJSONStorage, persist } = zustandMiddleware;
@@ -98,7 +99,7 @@ export const useLocalInventoryStore = create<LocalInventoryState>()(
       purchaseReturns: [],
       movements: [],
 
-      addCategory: (rawName, color = "#7667E8") => {
+      addCategory: (rawName, color = seriesPalette[0]!.main) => {
         const name = rawName.trim();
         if (name.length < 1) throw new Error("Category name is required.");
         const existing = get().categories.find(

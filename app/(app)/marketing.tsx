@@ -253,7 +253,7 @@ export default function MarketingScreen() {
                 style={{ backgroundColor: campType === ct ? p.accent : p.surfaceAlt }}
                 className="flex-1 rounded-lg py-2 active:opacity-80"
               >
-                <Text style={{ color: campType === ct ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
+                <Text style={{ color: campType === ct ? p.onAccent : p.ink }} className="text-center text-xs font-medium capitalize">
                   {ct}
                 </Text>
               </Pressable>

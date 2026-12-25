@@ -32,6 +32,7 @@ const FEATURE_ICONS: Record<AppFeatureKey, IconName> = {
   billing: "billing",
   customers: "customers",
   services: "sparkles",
+  daybook: "receipt",
   inventory: "box",
   staff: "pin",
   marketing: "whatsapp",

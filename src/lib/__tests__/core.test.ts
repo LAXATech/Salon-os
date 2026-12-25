@@ -91,8 +91,19 @@ describe("Invoice HTML & WhatsApp text", () => {
 
   it("escapes and formats invoice HTML and WhatsApp summary", () => {
     const html = buildInvoiceHtml(salon, bill, items);
+    assert.ok(html.includes("TAX INVOICE"));
+    assert.ok(html.includes("GSTIN: 33AAA"));
     assert.ok(html.includes("INV-202612-0001"));
     assert.ok(html.includes("Haircut"));
+
+    const noTaxBill = { ...bill, tax_amount: 0, total_amount: 500, paid_amount: 500 };
+    const noTaxItems = [{ ...items[0]!, tax_rate: 0, tax_amount: 0, line_total: 500 }];
+    const noTaxHtml = buildInvoiceHtml(salon, noTaxBill, noTaxItems);
+    assert.ok(noTaxHtml.includes("BILL / INVOICE"));
+    assert.ok(!noTaxHtml.includes("TAX INVOICE"));
+    assert.ok(!noTaxHtml.includes("GSTIN:"));
+    assert.ok(!noTaxHtml.includes(">Tax<"));
+
     const wa = buildWhatsAppBillText(salon, bill);
     assert.ok(wa.includes("*Viyan Studio*"));
     assert.ok(wa.includes("Status: Paid"));

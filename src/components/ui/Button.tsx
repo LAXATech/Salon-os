@@ -42,7 +42,7 @@ export function Button({
 
   const textColor =
     variant === "primary" || variant === "danger"
-      ? "#FFFFFF"
+      ? p.onAccent
       : variant === "ghost"
         ? p.accentText
         : p.ink;

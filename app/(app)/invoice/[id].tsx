@@ -95,7 +95,7 @@ export default function InvoiceDetailScreen() {
   function shareWhatsApp() {
     if (!bill || !activeSalon) return;
     const phone = bill.customers?.phone?.replace(/[^0-9]/g, "") ?? "";
-    const text = encodeURIComponent(buildWhatsAppBillText(activeSalon, bill));
+    const text = encodeURIComponent(buildWhatsAppBillText(activeSalon, bill, items));
     void Linking.openURL(phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`);
   }
 
@@ -370,7 +370,7 @@ export default function InvoiceDetailScreen() {
                       style={{ backgroundColor: dueMethod === m ? p.accent : p.surfaceAlt }}
                       className="flex-1 rounded-lg py-2 active:opacity-80"
                     >
-                      <Text style={{ color: dueMethod === m ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
+                      <Text style={{ color: dueMethod === m ? p.onAccent : p.ink }} className="text-center text-xs font-medium capitalize">
                         {m === "upi" ? "UPI" : m}
                       </Text>
                     </Pressable>
@@ -400,7 +400,7 @@ export default function InvoiceDetailScreen() {
                       style={{ backgroundColor: refundMethod === m ? p.accent : p.surfaceAlt }}
                       className="flex-1 rounded-lg py-2 active:opacity-80"
                     >
-                      <Text style={{ color: refundMethod === m ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
+                      <Text style={{ color: refundMethod === m ? p.onAccent : p.ink }} className="text-center text-xs font-medium capitalize">
                         {m === "upi" ? "UPI" : m}
                       </Text>
                     </Pressable>
@@ -456,7 +456,7 @@ export default function InvoiceDetailScreen() {
                 style={{ backgroundColor: productReturnMethod === method ? p.accent : p.surfaceAlt }}
                 className="flex-1 rounded-lg py-2 active:opacity-80"
               >
-                <Text style={{ color: productReturnMethod === method ? "#FFFFFF" : p.ink }} className="text-center text-xs font-medium capitalize">
+                <Text style={{ color: productReturnMethod === method ? p.onAccent : p.ink }} className="text-center text-xs font-medium capitalize">
                   {method === "upi" ? "UPI" : method}
                 </Text>
               </Pressable>

@@ -33,7 +33,7 @@ export function BarcodeScannerModal({ visible, onClose, onScanned }: BarcodeScan
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "#000" }}>
+      <View style={{ flex: 1, backgroundColor: p.cameraBg }}>
         {permission?.granted ? (
           <CameraView
             style={{ flex: 1 }}
@@ -45,14 +45,15 @@ export function BarcodeScannerModal({ visible, onClose, onScanned }: BarcodeScan
           />
         ) : (
           <View className="flex-1 items-center justify-center px-8">
-            <Text className="text-center text-base font-medium text-white">
+            <Text style={{ color: p.cameraInk }} className="text-center text-base font-medium">
               Camera access is needed to scan product barcodes
             </Text>
             <Pressable
               onPress={() => void requestPermission()}
-              className="mt-4 rounded-lg bg-white px-5 py-3 active:opacity-85"
+              style={{ backgroundColor: p.cameraButtonBg }}
+              className="mt-4 rounded-lg px-5 py-3 active:opacity-85"
             >
-              <Text style={{ color: p.ink }} className="font-medium">Allow camera</Text>
+              <Text style={{ color: p.cameraButtonInk }} className="font-medium">Allow camera</Text>
             </Pressable>
           </View>
         )}
@@ -60,12 +61,17 @@ export function BarcodeScannerModal({ visible, onClose, onScanned }: BarcodeScan
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Close barcode scanner"
-          className="absolute left-5 right-5 top-14 items-center rounded-lg bg-black/70 px-4 py-3 active:opacity-85"
+          style={{ backgroundColor: p.overlayStrong }}
+          className="absolute left-5 right-5 top-14 items-center rounded-lg px-4 py-3 active:opacity-85"
         >
-          <Text className="font-medium text-white">Close scanner</Text>
+          <Text style={{ color: p.cameraInk }} className="font-medium">Close scanner</Text>
         </Pressable>
         {permission?.granted && (
-          <View pointerEvents="none" className="absolute left-10 right-10 top-1/2 h-40 -translate-y-20 rounded-xl border-2 border-white/80" />
+          <View
+            pointerEvents="none"
+            style={{ borderColor: p.cameraInk }}
+            className="absolute left-10 right-10 top-1/2 h-40 -translate-y-20 rounded-xl border-2 opacity-80"
+          />
         )}
       </View>
     </Modal>

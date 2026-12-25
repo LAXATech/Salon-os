@@ -250,7 +250,7 @@ export default function OwnerAccessPage() {
                       }}
                       className="rounded-lg border px-3 py-2 active:opacity-80"
                     >
-                      <Text style={{ color: active ? "#FFFFFF" : p.ink }} className="text-xs font-medium">
+                      <Text style={{ color: active ? p.onAccent : p.ink }} className="text-xs font-medium">
                         {m.salons.name}
                       </Text>
                     </Pressable>
@@ -420,7 +420,7 @@ export default function OwnerAccessPage() {
                             }}
                             className="h-5 w-5 items-center justify-center rounded-md border"
                           >
-                            {checked && <Icon name="check" size={12} color="#FFFFFF" />}
+                            {checked && <Icon name="check" size={12} color={p.onAccent} />}
                           </View>
                           <View className="flex-1">
                             <Text style={{ color: p.ink }} className="text-sm font-medium">

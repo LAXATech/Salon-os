@@ -83,7 +83,7 @@ export default function BillHistoryScreen() {
                   }}
                   className="rounded-lg border px-3 py-2 active:opacity-80"
                 >
-                  <Text style={{ color: active ? "#FFFFFF" : p.ink }} className="text-xs font-medium capitalize">
+                  <Text style={{ color: active ? p.onAccent : p.ink }} className="text-xs font-medium capitalize">
                     {f}
                   </Text>
                 </Pressable>
