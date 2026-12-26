@@ -15,6 +15,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import { ModalSheet } from "@/components/ui/ModalSheet";
 import { SkeletonCard } from "@/components/ui/SkeletonCard";
 import { Badge } from "@/components/ui/Badge";
+import { LiquidTabs } from "@/components/ui/LiquidTabs";
 
 export default function DaybookScreen() {
   const { activeSalon, showToast } = useAppStore();
@@ -102,7 +103,7 @@ export default function DaybookScreen() {
       subtitle={activeSalon?.name ?? "Daily history"}
       showBack
       rightSlot={
-        <Button title="+ Payout" size="sm" onPress={() => setPayoutModal(true)} />
+        <Button title="+ Payout" variant="outline" size="sm" onPress={() => setPayoutModal(true)} />
       }
     >
       <View className="gap-4">
@@ -111,40 +112,26 @@ export default function DaybookScreen() {
             label="Collections (in)"
             value={formatCurrency(todayEntry?.total_collected ?? 0, currency)}
             hint={`Today · ${todayEntry?.bill_count ?? 0} bills`}
-            tone="accent"
+            icon="chart"
+            tone="success"
           />
           <StatCard
             label="Staff payouts (out)"
             value={formatCurrency(todayEntry?.payout_total ?? 0, currency)}
-            hint={`Net cash flow ${formatCurrency(todayEntry?.net_cash_flow ?? 0, currency)}`}
+            hint={`Net ${formatCurrency(todayEntry?.net_cash_flow ?? 0, currency)}`}
+            icon="billing"
+            tone="warning"
           />
         </View>
 
-        <View className="flex-row gap-2">
-          {(
-            [
-              { id: "history", label: "Daily history" },
-              { id: "payouts", label: "Staff payouts (out)" },
-            ] as const
-          ).map((item) => (
-            <Pressable
-              key={item.id}
-              onPress={() => setTab(item.id)}
-              style={{
-                backgroundColor: tab === item.id ? p.accent : p.surface,
-                borderColor: tab === item.id ? p.accent : p.border,
-              }}
-              className="flex-1 items-center rounded-lg border py-2.5"
-            >
-              <Text
-                style={{ color: tab === item.id ? p.onAccent : p.ink }}
-                className="text-xs font-medium"
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <LiquidTabs
+          value={tab}
+          onChange={(next) => setTab(next)}
+          options={[
+            { id: "history", label: "Daily history" },
+            { id: "payouts", label: "Staff payouts (out)" },
+          ]}
+        />
 
         {tab === "history" ? (
           loadingDaybook ? (
@@ -156,40 +143,66 @@ export default function DaybookScreen() {
               </Text>
             </Card>
           ) : (
-            <View className="gap-2">
-              <Text style={{ color: p.muted }} className="px-1 text-xs">
-                Last 30 days · Collections {formatCurrency(totalCollected, currency)} · Staff payouts{" "}
-                {formatCurrency(totalPayouts, currency)} · Net cash flow{" "}
-                {formatCurrency(totalCollected - totalPayouts, currency)}
-              </Text>
+            <View className="gap-3">
+              <Card className="flex-row items-center justify-between gap-2 p-3.5">
+                <View className="min-w-0 flex-1 items-center">
+                  <Text style={{ color: p.muted }} className="text-[11px]">30d Collected</Text>
+                  <Text style={[tabularStyle, { color: p.ink, fontWeight: "600" }]} className="mt-0.5 text-xs" numberOfLines={1} adjustsFontSizeToFit>
+                    {formatCurrency(totalCollected, currency)}
+                  </Text>
+                </View>
+                <View style={{ backgroundColor: p.border, width: 1, height: 28 }} />
+                <View className="min-w-0 flex-1 items-center">
+                  <Text style={{ color: p.muted }} className="text-[11px]">30d Payouts</Text>
+                  <Text style={[tabularStyle, { color: p.warning, fontWeight: "600" }]} className="mt-0.5 text-xs" numberOfLines={1} adjustsFontSizeToFit>
+                    {formatCurrency(totalPayouts, currency)}
+                  </Text>
+                </View>
+                <View style={{ backgroundColor: p.border, width: 1, height: 28 }} />
+                <View className="min-w-0 flex-1 items-center">
+                  <Text style={{ color: p.muted }} className="text-[11px]">Net flow</Text>
+                  <Text style={[tabularStyle, { color: p.success, fontWeight: "600" }]} className="mt-0.5 text-xs" numberOfLines={1} adjustsFontSizeToFit>
+                    {formatCurrency(totalCollected - totalPayouts, currency)}
+                  </Text>
+                </View>
+              </Card>
               {daybook.map((row) => (
-                <Card key={row.day} className="gap-2 p-3">
+                <Card key={row.day} className="gap-2.5 p-4">
                   <View className="flex-row items-center justify-between">
-                    <Text style={{ color: p.ink }} className="text-sm font-medium">
+                    <Text style={{ color: p.ink, fontWeight: "600" }} className="text-sm">
                       {formatShortDate(row.day)}
                     </Text>
-                    <Badge label={`${row.bill_count} bills`} tone="neutral" />
+                    <Badge label={`${row.bill_count} bills`} tone="accent" />
                   </View>
-                  <View className="flex-row flex-wrap gap-x-4 gap-y-1">
-                    <Text style={[tabularStyle, { color: p.secondary }]} className="text-xs">
-                      Cash: {formatCurrency(row.cash_collected, currency)}
-                    </Text>
-                    <Text style={[tabularStyle, { color: p.secondary }]} className="text-xs">
-                      UPI: {formatCurrency(row.upi_collected, currency)}
-                    </Text>
-                    <Text style={[tabularStyle, { color: p.secondary }]} className="text-xs">
-                      Card: {formatCurrency(row.card_collected, currency)}
-                    </Text>
+                  <View className="flex-row gap-2">
+                    <View style={{ backgroundColor: p.surfaceAlt }} className="min-w-0 flex-1 rounded-xl px-2.5 py-2">
+                      <Text style={{ color: p.muted }} className="text-[11px]">Cash</Text>
+                      <Text style={[tabularStyle, { color: p.ink, fontWeight: "500" }]} className="mt-0.5 text-xs" numberOfLines={1} adjustsFontSizeToFit>
+                        {formatCurrency(row.cash_collected, currency)}
+                      </Text>
+                    </View>
+                    <View style={{ backgroundColor: p.surfaceAlt }} className="min-w-0 flex-1 rounded-xl px-2.5 py-2">
+                      <Text style={{ color: p.muted }} className="text-[11px]">UPI</Text>
+                      <Text style={[tabularStyle, { color: p.ink, fontWeight: "500" }]} className="mt-0.5 text-xs" numberOfLines={1} adjustsFontSizeToFit>
+                        {formatCurrency(row.upi_collected, currency)}
+                      </Text>
+                    </View>
+                    <View style={{ backgroundColor: p.surfaceAlt }} className="min-w-0 flex-1 rounded-xl px-2.5 py-2">
+                      <Text style={{ color: p.muted }} className="text-[11px]">Card</Text>
+                      <Text style={[tabularStyle, { color: p.ink, fontWeight: "500" }]} className="mt-0.5 text-xs" numberOfLines={1} adjustsFontSizeToFit>
+                        {formatCurrency(row.card_collected, currency)}
+                      </Text>
+                    </View>
                   </View>
                   <View
                     style={{ borderTopColor: p.border }}
-                    className="flex-row items-center justify-between border-t pt-2"
+                    className="flex-row items-center justify-between border-t pt-2.5"
                   >
-                    <Text style={[tabularStyle, { color: p.danger }]} className="text-xs">
-                      Staff payouts: -{formatCurrency(row.payout_total, currency)}
+                    <Text style={[tabularStyle, { color: p.warning, fontWeight: "500" }]} className="text-xs">
+                      Payouts: -{formatCurrency(row.payout_total, currency)}
                     </Text>
-                    <Text style={[tabularStyle, { color: p.success }]} className="text-xs font-medium">
-                      Net cash flow: {formatCurrency(row.net_cash_flow, currency)}
+                    <Text style={[tabularStyle, { color: p.success, fontWeight: "600" }]} className="text-xs">
+                      Net: {formatCurrency(row.net_cash_flow, currency)}
                     </Text>
                   </View>
                 </Card>

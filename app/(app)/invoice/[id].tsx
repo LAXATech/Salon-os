@@ -310,16 +310,16 @@ export default function InvoiceDetailScreen() {
               {canRefund && bill.paid_amount > bill.refunded_amount && items.some(
                 (item) => item.item_type === "product" && item.product_id && item.quantity > item.returned_quantity,
               ) && (
-                <Button
-                  title="Return products"
-                  variant="outline"
-                  onPress={() => {
-                    setProductReturnQuantities({});
-                    setProductReturnReason("");
-                    setProductReturnOpen(true);
-                  }}
-                />
-              )}
+                  <Button
+                    title="Return products"
+                    variant="outline"
+                    onPress={() => {
+                      setProductReturnQuantities({});
+                      setProductReturnReason("");
+                      setProductReturnOpen(true);
+                    }}
+                  />
+                )}
               {canRefund && bill.paid_amount > bill.refunded_amount && (
                 <Button
                   title="Refund"

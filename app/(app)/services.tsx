@@ -344,8 +344,8 @@ export default function ServicesScreen() {
       rightSlot={
         canManage ? (
           <View className="flex-row items-center gap-2">
-            <Button title="Import" variant="secondary" size="sm" onPress={() => setUploadModal(true)} />
-            <Button title="Add" size="sm" onPress={openNewService} />
+            <Button title="Import" variant="outline" size="sm" onPress={() => setUploadModal(true)} />
+            <Button title="Add" variant="outline" size="sm" onPress={openNewService} />
           </View>
         ) : undefined
       }
@@ -369,7 +369,7 @@ export default function ServicesScreen() {
                 backgroundColor: !selectedCat && !comboOnly ? p.accent : p.surface,
                 borderColor: !selectedCat && !comboOnly ? p.accent : p.border,
               }}
-              className="rounded-lg border px-3 py-2 active:opacity-80"
+              className="rounded-full border px-3.5 py-2 active:opacity-80"
             >
               <Text style={{ color: !selectedCat && !comboOnly ? p.onAccent : p.ink }} className="text-xs font-medium">
                 All
@@ -388,7 +388,7 @@ export default function ServicesScreen() {
                     backgroundColor: active ? p.accent : p.surface,
                     borderColor: active ? p.accent : p.border,
                   }}
-                  className="rounded-lg border px-3 py-2 active:opacity-80"
+                  className="rounded-full border px-3.5 py-2 active:opacity-80"
                 >
                   <Text style={{ color: active ? p.onAccent : p.ink }} className="text-xs font-medium">
                     {cat.name}
@@ -405,7 +405,7 @@ export default function ServicesScreen() {
                 backgroundColor: comboOnly ? p.accent : p.surface,
                 borderColor: comboOnly ? p.accent : p.border,
               }}
-              className="rounded-lg border px-3 py-2 active:opacity-80"
+              className="rounded-full border px-3.5 py-2 active:opacity-80"
             >
               <Text style={{ color: comboOnly ? p.onAccent : p.ink }} className="text-xs font-medium">
                 Combos
@@ -415,7 +415,7 @@ export default function ServicesScreen() {
               <Pressable
                 onPress={() => setCatModal(true)}
                 style={{ backgroundColor: p.accentSoft }}
-                className="rounded-lg px-3 py-2 active:opacity-80"
+                className="rounded-full px-3.5 py-2 active:opacity-80"
               >
                 <Text style={{ color: p.accentText }} className="text-xs font-medium">
                   + Category

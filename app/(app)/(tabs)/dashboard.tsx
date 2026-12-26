@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Href, router } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/stores/app";
@@ -77,6 +77,8 @@ export default function DashboardScreen() {
   const localCustomers = useLocalCatalogStore((s) => s.customers);
   const localBills = useLocalCatalogStore((s) => s.bills);
   const p = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
   const [preset, setPreset] = useState<DatePreset>("today");
 
   const isLocal = !activeSalon;
@@ -232,10 +234,13 @@ export default function DashboardScreen() {
       rightSlot={
         <Pressable
           onPress={cyclePreset}
-          style={{ backgroundColor: p.surface, borderColor: p.border }}
-          className="h-9 flex-row items-center gap-1 rounded-lg border px-3 active:opacity-80"
+          style={{
+            backgroundColor: isDesktop ? p.accentSoft : p.surface,
+            borderRadius: 999,
+          }}
+          className="h-9 flex-row items-center gap-1 px-3.5 active:opacity-80"
         >
-          <Text style={{ color: p.ink }} className="text-xs font-medium">
+          <Text style={{ color: p.accentText, fontWeight: "600" }} className="text-xs">
             {presetLabel}
           </Text>
           <Icon name="chevronDown" size={14} color={p.secondary} />
@@ -296,72 +301,104 @@ export default function DashboardScreen() {
             </Card>
           )}
 
-          {/* 2x2 KPI Grid */}
-          <View className="gap-3">
-            <View className="flex-row gap-3">
+          {/* KPI Grid — 5-up on desktop, 2x2 + full on mobile */}
+          {isDesktop ? (
+            <View className="flex-row gap-4">
               <StatCard
                 label="Today's sales"
                 value={formatCurrency(dashboard.today_sales, currency)}
                 hint={`${dashboard.today_bills} bills`}
+                icon="chart"
+                tone="accent"
               />
               <StatCard
                 label="Monthly sales"
                 value={formatCurrency(dashboard.month_sales, currency)}
                 hint={`${presetLabel}: ${formatCurrency(dashboard.period_sales, currency)}`}
+                icon="calendar"
+                tone="success"
               />
-            </View>
-            <View className="flex-row gap-3">
               <StatCard
                 label="Customers"
                 value={String(dashboard.total_customers)}
                 hint="Total CRM records"
+                icon="customers"
+                tone="default"
               />
               <StatCard
                 label="Bills today"
                 value={String(dashboard.today_bills)}
                 hint={`${dashboard.present_today}/${dashboard.total_staff} staff in`}
+                icon="receipt"
+                tone="warning"
+              />
+              <StatCard
+                label="Pending dues"
+                value={formatCurrency(dashboard.pending_dues, currency)}
+                icon="billing"
+                tone={dashboard.pending_dues > 0 ? "danger" : "success"}
+                rightPill={
+                  dashboard.pending_dues > 0
+                    ? { label: "Due", tone: "danger" }
+                    : { label: "Clear", tone: "success" }
+                }
               />
             </View>
-            <StatCard
-              label="Pending dues"
-              value={formatCurrency(dashboard.pending_dues, currency)}
-              tone={dashboard.pending_dues > 0 ? "warning" : "default"}
-              rightPill={
-                dashboard.pending_dues > 0
-                  ? { label: "Due", tone: "warning" }
-                  : { label: "Clear", tone: "success" }
-              }
-            />
-          </View>
-
-          {/* Sales Overview Vertical Bar Chart */}
-          <Card className="gap-3">
-            <View className="flex-row items-center justify-between">
-              <Text style={{ color: p.ink }} className="text-sm font-medium">
-                Sales overview
-              </Text>
-              <Text style={{ color: p.muted }} className="text-xs">
-                Last 7 days
-              </Text>
+          ) : (
+            <View className="gap-3">
+              <View className="flex-row gap-3">
+                <StatCard
+                  label="Today's sales"
+                  value={formatCurrency(dashboard.today_sales, currency)}
+                  hint={`${dashboard.today_bills} bills`}
+                  icon="chart"
+                  tone="accent"
+                />
+                <StatCard
+                  label="Monthly sales"
+                  value={formatCurrency(dashboard.month_sales, currency)}
+                  hint={`${presetLabel}: ${formatCurrency(dashboard.period_sales, currency)}`}
+                  icon="calendar"
+                  tone="success"
+                />
+              </View>
+              <View className="flex-row gap-3">
+                <StatCard
+                  label="Customers"
+                  value={String(dashboard.total_customers)}
+                  hint="Total CRM records"
+                  icon="customers"
+                  tone="default"
+                />
+                <StatCard
+                  label="Bills today"
+                  value={String(dashboard.today_bills)}
+                  hint={`${dashboard.present_today}/${dashboard.total_staff} staff in`}
+                  icon="receipt"
+                  tone="warning"
+                />
+              </View>
+              <StatCard
+                label="Pending dues"
+                value={formatCurrency(dashboard.pending_dues, currency)}
+                icon="billing"
+                tone={dashboard.pending_dues > 0 ? "danger" : "success"}
+                rightPill={
+                  dashboard.pending_dues > 0
+                    ? { label: "Due", tone: "danger" }
+                    : { label: "Clear", tone: "success" }
+                }
+              />
             </View>
-            <VerticalBarChart
-              currency={currency}
-              multiColor
-              showShareBar
-              data={(dashboard.daily_series ?? []).slice(-7).map((d) => ({
-                label: d.day.slice(8),
-                value: Number(d.sales || 0),
-              }))}
-            />
-          </Card>
+          )}
 
-          {/* Quick Actions Row */}
-          {quickActions.length > 0 && (
+          {/* Mobile Quick Actions right under KPIs for immediate thumb access */}
+          {!isDesktop && quickActions.length > 0 && (
             <View className="gap-2">
-              <Text style={{ color: p.ink }} className="px-1 text-sm font-medium">
+              <Text style={{ color: p.ink, fontWeight: "600" }} className="px-1 text-sm">
                 Quick actions
               </Text>
-              <View className="flex-row gap-2">
+              <View className="flex-row gap-2.5">
                 {quickActions.map((act) => (
                   <Pressable
                     key={act.label}
@@ -370,18 +407,24 @@ export default function DashboardScreen() {
                       backgroundColor: p.surface,
                       borderColor: act.primary ? p.accent : p.border,
                       borderWidth: 1,
+                      borderRadius: 20,
+                      shadowColor: p.ink,
+                      shadowOffset: { width: 0, height: 2 },
+                      shadowOpacity: 0.04,
+                      shadowRadius: 8,
+                      elevation: 1,
                     }}
-                    className="flex-1 items-center rounded-xl py-3 active:opacity-80"
+                    className="flex-1 items-center py-3 active:opacity-80"
                   >
                     <View
-                      style={{ backgroundColor: act.tintBg }}
-                      className="mb-2 h-8 w-8 items-center justify-center rounded-lg"
+                      style={{ backgroundColor: act.tintBg, borderRadius: 12 }}
+                      className="mb-1.5 h-9 w-9 items-center justify-center"
                     >
-                      <Icon name={act.icon} size={16} color={act.tintFg} />
+                      <Icon name={act.icon} size={17} color={act.tintFg} />
                     </View>
                     <Text
-                      style={{ color: p.ink }}
-                      className="px-1 text-xs font-medium"
+                      style={{ color: p.ink, fontWeight: "500" }}
+                      className="px-1 text-[11px]"
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       minimumFontScale={0.75}
@@ -394,78 +437,151 @@ export default function DashboardScreen() {
             </View>
           )}
 
-          {/* Recent Transactions */}
-          <Card className="gap-3">
-            <View className="flex-row items-center justify-between">
-              <Text style={{ color: p.ink }} className="text-sm font-medium">
-                Recent transactions
-              </Text>
-              <Pressable onPress={() => router.push("/(app)/bill-history" as Href)} className="active:opacity-70">
-                <Text style={{ color: p.accentText }} className="text-xs font-medium">
-                  {isRefetching ? "Updating…" : "See all"}
-                </Text>
-              </Pressable>
+          {/* Main Dashboard Content — 2-column split on desktop */}
+          <View className={isDesktop ? "flex-row items-start gap-6" : "gap-4"}>
+            <View className={isDesktop ? "min-w-0 flex-[1.6] gap-6" : "gap-4"}>
+              {/* Sales Overview Vertical Bar Chart */}
+              <Card className="gap-3">
+                <View className="flex-row items-center justify-between">
+                  <Text style={{ color: p.ink, fontWeight: "600" }} className="text-sm">
+                    Sales overview
+                  </Text>
+                  <Text style={{ color: p.muted }} className="text-xs">
+                    Last 7 days
+                  </Text>
+                </View>
+                <VerticalBarChart
+                  currency={currency}
+                  multiColor
+                  showShareBar
+                  data={(dashboard.daily_series ?? []).slice(-7).map((d) => ({
+                    label: d.day.slice(8),
+                    value: Number(d.sales || 0),
+                  }))}
+                />
+              </Card>
+
+              {/* Popular Services */}
+              {dashboard.popular_services.length > 0 && (
+                <Card className="gap-3">
+                  <Text style={{ color: p.ink, fontWeight: "600" }} className="text-sm">
+                    Popular services
+                  </Text>
+                  <SimpleBarChart
+                    currency={currency}
+                    multiColor
+                    data={dashboard.popular_services.slice(0, 5).map((svc) => ({
+                      label: svc.item_name,
+                      sublabel: `${svc.count}×`,
+                      value: Number(svc.revenue || 0),
+                    }))}
+                  />
+                </Card>
+              )}
             </View>
 
-            {dashboard.recent_bills.length === 0 ? (
-              <Text style={{ color: p.muted }} className="py-2 text-xs">
-                No transactions yet
-              </Text>
-            ) : (
-              <View className="gap-3">
-                {dashboard.recent_bills.slice(0, 6).map((bill) => (
-                  <Pressable
-                    key={bill.id}
-                    onPress={() => router.push(`/(app)/invoice/${bill.id}` as unknown as Href)}
-                    style={{ borderBottomColor: p.border }}
-                    className="flex-row items-center justify-between border-b pb-3 last:border-b-0 last:pb-0 active:opacity-75"
-                  >
-                    <View className="flex-1 pr-3">
-                      <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>
-                        {bill.customer_name}
-                      </Text>
-                      <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs">
-                        {bill.invoice_number} · {formatShortDate(bill.created_at)}
-                      </Text>
-                    </View>
-                    <View className="items-end gap-1">
-                      <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">
-                        {formatCurrency(bill.total_amount, currency)}
-                      </Text>
-                      <Badge
-                        label={bill.payment_status}
-                        tone={
-                          bill.payment_status === "paid"
-                            ? "success"
-                            : bill.payment_status === "due"
-                              ? "danger"
-                              : "warning"
-                        }
-                      />
-                    </View>
-                  </Pressable>
-                ))}
-              </View>
-            )}
-          </Card>
+            <View className={isDesktop ? "min-w-0 flex-1 gap-6" : "gap-4"}>
+              {/* Desktop Quick Actions inside right rail */}
+              {isDesktop && quickActions.length > 0 && (
+                <View className="gap-2">
+                  <Text style={{ color: p.ink, fontWeight: "600" }} className="px-1 text-sm">
+                    Quick actions
+                  </Text>
+                  <View className="flex-row gap-2.5">
+                    {quickActions.map((act) => (
+                      <Pressable
+                        key={act.label}
+                        onPress={() => router.push(act.route as unknown as Href)}
+                        style={{
+                          backgroundColor: p.surface,
+                          borderColor: act.primary ? p.accent : p.border,
+                          borderWidth: 1,
+                          borderRadius: 20,
+                          shadowColor: p.ink,
+                          shadowOffset: { width: 0, height: 2 },
+                          shadowOpacity: 0.04,
+                          shadowRadius: 8,
+                          elevation: 1,
+                        }}
+                        className="flex-1 items-center py-3 active:opacity-80"
+                      >
+                        <View
+                          style={{ backgroundColor: act.tintBg, borderRadius: 12 }}
+                          className="mb-1.5 h-9 w-9 items-center justify-center"
+                        >
+                          <Icon name={act.icon} size={17} color={act.tintFg} />
+                        </View>
+                        <Text
+                          style={{ color: p.ink, fontWeight: "500" }}
+                          className="px-1 text-xs"
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.75}
+                        >
+                          {act.label}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              )}
 
-          {/* Popular Services */}
-          {dashboard.popular_services.length > 0 && (
-            <Card className="gap-3">
-              <Text style={{ color: p.ink }} className="text-sm font-medium">
-                Popular services
-              </Text>
-              <SimpleBarChart
-                currency={currency}
-                multiColor
-                data={dashboard.popular_services.slice(0, 5).map((svc) => ({
-                  label: svc.item_name,
-                  sublabel: `${svc.count}×`,
-                  value: Number(svc.revenue || 0),
-                }))}
-              />
-            </Card>
-          )}
+              {/* Recent Transactions */}
+              <Card className="gap-3">
+                <View className="flex-row items-center justify-between">
+                  <Text style={{ color: p.ink }} className="text-sm font-medium">
+                    Recent transactions
+                  </Text>
+                  <Pressable onPress={() => router.push("/(app)/bill-history" as Href)} className="active:opacity-70">
+                    <Text style={{ color: p.accentText }} className="text-xs font-medium">
+                      {isRefetching ? "Updating…" : "See all"}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {dashboard.recent_bills.length === 0 ? (
+                  <Text style={{ color: p.muted }} className="py-2 text-xs">
+                    No transactions yet
+                  </Text>
+                ) : (
+                  <View className="gap-3">
+                    {dashboard.recent_bills.slice(0, isDesktop ? 8 : 6).map((bill) => (
+                      <Pressable
+                        key={bill.id}
+                        onPress={() => router.push(`/(app)/invoice/${bill.id}` as unknown as Href)}
+                        style={{ borderBottomColor: p.border }}
+                        className="flex-row items-center justify-between border-b pb-3 last:border-b-0 last:pb-0 active:opacity-75"
+                      >
+                        <View className="flex-1 pr-3">
+                          <Text style={{ color: p.ink }} className="text-sm font-medium" numberOfLines={1}>
+                            {bill.customer_name}
+                          </Text>
+                          <Text style={[tabularStyle, { color: p.muted }]} className="mt-1 text-xs">
+                            {bill.invoice_number} · {formatShortDate(bill.created_at)}
+                          </Text>
+                        </View>
+                        <View className="items-end gap-1">
+                          <Text style={[tabularStyle, { color: p.ink }]} className="text-sm font-medium">
+                            {formatCurrency(bill.total_amount, currency)}
+                          </Text>
+                          <Badge
+                            label={bill.payment_status}
+                            tone={
+                              bill.payment_status === "paid"
+                                ? "success"
+                                : bill.payment_status === "due"
+                                  ? "danger"
+                                  : "warning"
+                            }
+                          />
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </Card>
+            </View>
+          </View>
         </View>
       )}
     </ScreenShell>

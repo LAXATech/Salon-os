@@ -27,7 +27,9 @@ export type IconName =
   | "logout"
   | "receipt"
   | "scissors"
-  | "box";
+  | "box"
+  | "eye"
+  | "eyeOff";
 
 interface IconProps {
   name: IconName;
@@ -37,9 +39,9 @@ interface IconProps {
 }
 
 /**
- * Unified 1.5px-stroke SVG line icon set (powered by react-native-svg).
+ * Unified 1.9px-stroke rounded SVG icon set matching the reference app style.
  */
-export function Icon({ name, size = 18, color, strokeWidth = 1.5 }: IconProps) {
+export function Icon({ name, size = 18, color, strokeWidth = 1.9 }: IconProps) {
   const common = {
     stroke: color,
     strokeWidth,
@@ -211,6 +213,22 @@ function renderGlyph(
           <Path d="M21 8l-9-5-9 5 9 5 9-5z" {...p} />
           <Path d="M3 8v8l9 5 9-5V8" {...p} />
           <Line x1="12" y1="13" x2="12" y2="21" {...p} />
+        </>
+      );
+    case "eye":
+      return (
+        <>
+          <Path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" {...p} />
+          <Circle cx="12" cy="12" r="3" {...p} />
+        </>
+      );
+    case "eyeOff":
+      return (
+        <>
+          <Path d="M10.6 5.2A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.7 17.7 0 0 1-3.3 4.1" {...p} />
+          <Path d="M6.5 6.8C3.7 8.6 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.6-1.1" {...p} />
+          <Path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" {...p} />
+          <Line x1="3" y1="3" x2="21" y2="21" {...p} />
         </>
       );
     case "calendar":

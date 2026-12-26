@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/auth";
 import { useAppStore } from "@/stores/app";
-import { useDeviceLockStore } from "@/stores/deviceLock";
 import { useTheme } from "@/theme/useTheme";
 import { tabularStyle } from "@/theme/tokens";
 import { formatCurrency, formatShortDate } from "@/lib/math";
@@ -55,7 +54,6 @@ export default function SuperAdminScreen() {
   const showToast = useAppStore((s) => s.showToast);
   const setActiveSalon = useAppStore((s) => s.setActiveSalon);
   const signOut = useAuthStore((s) => s.signOut);
-  const clearLock = useDeviceLockStore((s) => s.clearLock);
   const p = useTheme();
   const qc = useQueryClient();
 
@@ -216,11 +214,10 @@ export default function SuperAdminScreen() {
       subtitle="Full A-to-Z salon & owner oversight"
       rightSlot={
         <View className="flex-row items-center gap-2">
-          <Button title="+ Salon" size="sm" onPress={() => setCreateOpen(true)} />
+          <Button title="+ Salon" variant="outline" size="sm" onPress={() => setCreateOpen(true)} />
           <Pressable
             onPress={() => {
               void (async () => {
-                await clearLock();
                 await signOut();
                 router.replace("/login");
               })();

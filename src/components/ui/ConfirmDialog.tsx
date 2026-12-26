@@ -36,8 +36,17 @@ export function ConfirmDialog({
       >
         <Pressable
           onPress={(e) => e.stopPropagation()}
-          style={{ backgroundColor: p.surface, borderColor: p.border }}
-          className="w-full max-w-sm rounded-xl border p-5"
+          style={{
+            backgroundColor: p.surface,
+            borderColor: p.border,
+            borderRadius: 26,
+            shadowColor: p.ink,
+            shadowOffset: { width: 0, height: 12 },
+            shadowOpacity: 0.12,
+            shadowRadius: 24,
+            elevation: 8,
+          }}
+          className="w-full max-w-sm border p-5"
         >
           <Text style={{ color: p.ink, fontWeight: "500" }} className="text-lg">
             {title}

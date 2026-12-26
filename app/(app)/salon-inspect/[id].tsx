@@ -169,7 +169,7 @@ export default function SalonInspectScreen() {
       showBack
       rightSlot={
         data?.salon ? (
-          <Button title="Front view" size="sm" onPress={openFrontView} />
+          <Button title="Front view" variant="outline" size="sm" onPress={openFrontView} />
         ) : undefined
       }
     >

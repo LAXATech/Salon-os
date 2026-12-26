@@ -12,19 +12,17 @@ export function Badge({ label, tone = "neutral" }: { label: string; tone?: Tone 
     success: { bg: p.successSoft, fg: p.success, dot: p.success },
     warning: { bg: p.warningSoft, fg: p.warning, dot: p.warning },
     danger: { bg: p.dangerSoft, fg: p.danger, dot: p.danger },
-    teal: { bg: seriesPalette[1]!.soft, fg: seriesPalette[1]!.ink, dot: seriesPalette[1]!.main },
-    cobalt: { bg: seriesPalette[2]!.soft, fg: seriesPalette[2]!.ink, dot: seriesPalette[2]!.main },
+    teal: { bg: seriesPalette[5]!.soft, fg: seriesPalette[5]!.ink, dot: seriesPalette[5]!.main },
+    cobalt: { bg: seriesPalette[0]!.soft, fg: seriesPalette[0]!.ink, dot: seriesPalette[0]!.main },
     plum: { bg: seriesPalette[4]!.soft, fg: seriesPalette[4]!.ink, dot: seriesPalette[4]!.main },
   };
   const colors = map[tone];
   return (
     <View
       style={{ backgroundColor: colors.bg }}
-      className="flex-row items-center gap-1 self-start rounded-md px-2 py-1"
+      className="flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1"
     >
-      <View
-        style={{ backgroundColor: colors.dot, width: 5, height: 5, borderRadius: 3 }}
-      />
+      <View style={{ backgroundColor: colors.dot, width: 6, height: 6, borderRadius: 3 }} />
       <Text style={{ color: colors.fg, fontWeight: "500" }} className="text-xs">
         {label.charAt(0).toUpperCase() + label.slice(1)}
       </Text>

@@ -1,33 +1,79 @@
 import { useState } from "react";
 import { Href, router } from "expo-router";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuthStore } from "@/stores/auth";
 import { useAppStore } from "@/stores/app";
-import { useDeviceLockStore } from "@/stores/deviceLock";
+import { salonSchema, signupSchema } from "@/lib/validation";
 import { useTheme } from "@/theme/useTheme";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
+import { LiquidTabs } from "@/components/ui/LiquidTabs";
 
 type LoginTab = "owner" | "staff";
 
 export default function LoginScreen() {
   const p = useTheme();
   const signInWithEmail = useAuthStore((s) => s.signInWithEmail);
+  const signUpSalonOwner = useAuthStore((s) => s.signUpSalonOwner);
   const signInStaffWithId = useAuthStore((s) => s.signInStaffWithId);
-  const setDemoMode = useAuthStore((s) => s.setDemoMode);
   const showToast = useAppStore((s) => s.showToast);
-  const hasLockFor = useDeviceLockStore((s) => s.hasLockFor);
 
   const [tab, setTab] = useState<LoginTab>("owner");
+  const [ownerMode, setOwnerMode] = useState<"signin" | "signup">("signin");
+  const [salonName, setSalonName] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function handleSubmit() {
+    if (tab === "owner" && ownerMode === "signup") {
+      const parsedSalon = salonSchema.safeParse({ name: salonName });
+      if (!parsedSalon.success) {
+        showToast("error", parsedSalon.error.issues[0]?.message ?? "Enter a salon name");
+        return;
+      }
+      const parsed = signupSchema.safeParse({
+        fullName,
+        phone,
+        email,
+        password,
+        confirmPassword,
+      });
+      if (!parsed.success) {
+        showToast("error", parsed.error.issues[0]?.message ?? "Check your details");
+        return;
+      }
+      setBusy(true);
+      const res = await signUpSalonOwner({
+        salonName: parsedSalon.data.name,
+        fullName: parsed.data.fullName,
+        phone: parsed.data.phone,
+        email: parsed.data.email,
+        password: parsed.data.password,
+      });
+      setBusy(false);
+      if (res.error) {
+        showToast("error", res.error);
+        return;
+      }
+      if (res.needsEmailConfirmation) {
+        showToast("success", "Account created — verify your email, then sign in");
+        setOwnerMode("signin");
+        setPassword("");
+        setConfirmPassword("");
+        return;
+      }
+      showToast("success", "Salon account created");
+      router.replace((res.route ?? "/(app)/(tabs)/dashboard") as unknown as Href);
+      return;
+    }
+
     setBusy(true);
     const res =
       tab === "owner"
@@ -40,24 +86,8 @@ export default function LoginScreen() {
       return;
     }
 
-    const signedInUserId = useAuthStore.getState().session?.user.id;
     const nextRoute = res.route ?? "/(app)/(tabs)/billing";
-
-    if (tab === "staff" && signedInUserId && !hasLockFor(signedInUserId)) {
-      router.replace({
-        pathname: "/lock",
-        params: { mode: "setup", next: nextRoute },
-      } as unknown as Href);
-      return;
-    }
-
     router.replace(nextRoute as unknown as Href);
-  }
-
-  function handleDemo() {
-    setDemoMode(true);
-    showToast("info", "Opened in local demo mode");
-    router.replace("/(app)/(tabs)/dashboard");
   }
 
   return (
@@ -77,59 +107,64 @@ export default function LoginScreen() {
           }}
         >
           <View className="mb-6 items-center">
-            <View
-              style={{ backgroundColor: p.accentSoft }}
-              className="mb-3 h-12 w-12 items-center justify-center rounded-xl"
-            >
-              <Icon name="scissors" size={22} color={p.accentText} />
-            </View>
-            <Text style={{ color: p.ink }} className="text-2xl font-medium">
-              Premium Salon OS
-            </Text>
-            <Text style={{ color: p.muted }} className="mt-1 text-center text-sm">
+            <Image
+              source={require("../assets/logo-full.png")}
+              style={{ width: 260, height: 84 }}
+              resizeMode="contain"
+              accessibilityLabel="SalonPro logo"
+            />
+            <Text style={{ color: p.muted }} className="mt-2 text-center text-sm">
               Company, Salon Owner, or Staff sign-in
             </Text>
           </View>
 
           <Card className="gap-4 p-5">
-            <View
-              style={{ backgroundColor: p.surfaceAlt }}
-              className="flex-row rounded-lg p-1"
-            >
-              {(
-                [
-                  { id: "owner", label: "Owner / Company" },
-                  { id: "staff", label: "Staff Login" },
-                ] as const
-              ).map((item) => {
-                const active = tab === item.id;
-                return (
-                  <Pressable
-                    key={item.id}
-                    onPress={() => setTab(item.id)}
-                    style={{ backgroundColor: active ? p.surface : "transparent" }}
-                    className="flex-1 rounded-md py-2 active:opacity-80"
-                  >
-                    <Text
-                      style={{ color: active ? p.ink : p.muted }}
-                      className="text-center text-sm font-medium"
-                    >
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <LiquidTabs
+              value={tab}
+              onChange={(next) => setTab(next)}
+              options={[
+                { id: "owner", label: "Owner / Company" },
+                { id: "staff", label: "Staff Login" },
+              ]}
+            />
 
             {tab === "owner" ? (
-              <Input
-                label="Email"
-                placeholder="owner@salon.com"
-                autoCapitalize="none"
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-              />
+              <>
+                {ownerMode === "signup" && (
+                  <>
+                    <Input
+                      label="Salon name"
+                      required
+                      placeholder="e.g. Aura Studio"
+                      value={salonName}
+                      onChangeText={setSalonName}
+                    />
+                    <Input
+                      label="Owner full name"
+                      required
+                      placeholder="Your name"
+                      value={fullName}
+                      onChangeText={setFullName}
+                    />
+                    <Input
+                      label="Mobile number (optional)"
+                      placeholder="+91 98765 43210"
+                      keyboardType="phone-pad"
+                      value={phone}
+                      onChangeText={setPhone}
+                    />
+                  </>
+                )}
+                <Input
+                  label="Email"
+                  required={ownerMode === "signup"}
+                  placeholder="owner@salon.com"
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  value={email}
+                  onChangeText={setEmail}
+                />
+              </>
             ) : (
               <Input
                 label="User ID"
@@ -138,31 +173,58 @@ export default function LoginScreen() {
                 autoCorrect={false}
                 value={userId}
                 onChangeText={setUserId}
-                helperText="Sign in once, then set your quick pattern lock"
+                helperText="Use the User ID provided by your salon owner"
               />
             )}
 
             <Input
               label="Password"
-              placeholder="Enter password"
+              required={tab === "owner" && ownerMode === "signup"}
+              placeholder={tab === "owner" && ownerMode === "signup" ? "At least 8 characters" : "Enter password"}
               secureTextEntry
               value={password}
               onChangeText={setPassword}
             />
 
+            {tab === "owner" && ownerMode === "signup" && (
+              <Input
+                label="Confirm password"
+                required
+                placeholder="Re-enter password"
+                secureTextEntry
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+              />
+            )}
+
             <Button
-              title={tab === "owner" ? "Sign in" : "Sign in as staff"}
+              title={
+                tab === "owner"
+                  ? ownerMode === "signup"
+                    ? "Create salon account"
+                    : "Sign in"
+                  : "Sign in as staff"
+              }
               onPress={() => void handleSubmit()}
               loading={busy}
             />
 
-            {__DEV__ && (
-              <Pressable onPress={handleDemo} className="mt-1 items-center py-2 active:opacity-70">
+            {tab === "owner" && (
+              <Pressable
+                onPress={() => {
+                  setOwnerMode((m) => (m === "signin" ? "signup" : "signin"));
+                  setConfirmPassword("");
+                }}
+                className="items-center py-1 active:opacity-70"
+              >
                 <Text style={{ color: p.accentText }} className="text-xs font-medium">
-                  Open local demo workspace
+                  {ownerMode === "signin"
+                    ? "New salon owner? Create account"
+                    : "Already have an account? Sign in"}
                 </Text>
               </Pressable>
             )}
+
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>

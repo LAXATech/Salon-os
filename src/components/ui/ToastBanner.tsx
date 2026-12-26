@@ -21,8 +21,17 @@ export function ToastBanner() {
     >
       <Pressable
         onPress={clearToast}
-        style={{ backgroundColor: p.surface, borderColor: p.border }}
-        className="w-full max-w-md flex-row items-center gap-2 rounded-xl border px-4 py-3"
+        style={{
+          backgroundColor: p.surface,
+          borderColor: p.border,
+          borderRadius: 999,
+          shadowColor: p.ink,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.1,
+          shadowRadius: 16,
+          elevation: 6,
+        }}
+        className="w-full max-w-md flex-row items-center gap-2.5 border px-5 py-3"
       >
         <View style={{ backgroundColor: dotColor, width: 8, height: 8, borderRadius: 4 }} />
         <Text style={{ color: p.ink, fontWeight: "500" }} className="flex-1 text-sm">

@@ -221,7 +221,7 @@ export default function StaffScreen() {
       subtitle={activeSalon?.name}
       rightSlot={
         canManageStaff ? (
-          <Button title="Add staff" size="sm" onPress={() => setInviteOpen(true)} />
+          <Button title="Add staff" variant="outline" size="sm" onPress={() => setInviteOpen(true)} />
         ) : undefined
       }
     >

@@ -232,7 +232,6 @@ export default function StaffLoginsScreen() {
         `User ID: ${handoff.loginId}`,
         `Password: ${handoff.password}`,
         `Allowed: ${handoff.features.join(", ")}`,
-        "Sign in once, then set your quick pattern lock",
       ].join("\n")
     : "";
 
@@ -242,7 +241,7 @@ export default function StaffLoginsScreen() {
       subtitle="Create User ID & password accounts with custom permissions"
       showBack
       rightSlot={
-        canManage ? <Button title="Add staff" size="sm" onPress={openCreate} /> : undefined
+        canManage ? <Button title="Add staff" variant="outline" size="sm" onPress={openCreate} /> : undefined
       }
     >
       <View className="gap-4">

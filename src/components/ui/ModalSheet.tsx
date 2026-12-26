@@ -28,10 +28,15 @@ export function ModalSheet({ visible, title, onClose, children }: PropsWithChild
             maxHeight: "90%",
             paddingBottom: Math.max(insets.bottom, 20),
           }}
-          className="w-full rounded-t-2xl border px-5 pt-5 sm:max-w-lg sm:rounded-2xl"
+          className="w-full rounded-t-[28px] border px-5 pt-3 sm:max-w-lg sm:rounded-[28px] sm:pt-5"
         >
+          <View className="mb-3 items-center sm:hidden">
+            <View
+              style={{ backgroundColor: p.barInactive, width: 38, height: 4, borderRadius: 2 }}
+            />
+          </View>
           <View className="mb-4 flex-row items-center justify-between gap-3">
-            <Text style={{ color: p.ink, fontWeight: "500" }} className="flex-1 text-lg" numberOfLines={2}>
+            <Text style={{ color: p.ink, fontWeight: "600" }} className="flex-1 text-lg" numberOfLines={2}>
               {title}
             </Text>
             <Pressable
@@ -39,7 +44,7 @@ export function ModalSheet({ visible, title, onClose, children }: PropsWithChild
               accessibilityRole="button"
               accessibilityLabel="Close"
               style={{ backgroundColor: p.surfaceAlt, borderColor: p.border, borderWidth: 1 }}
-              className="h-8 w-8 items-center justify-center rounded-lg active:opacity-75"
+              className="h-9 w-9 items-center justify-center rounded-full active:opacity-75"
             >
               <Icon name="close" size={16} color={p.secondary} />
             </Pressable>

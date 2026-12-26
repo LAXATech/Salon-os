@@ -9,12 +9,17 @@ type AuthState = {
   session: Session | null;
   ready: boolean;
   error: string | null;
-  demoMode: boolean;
   setSession: (session: Session | null) => void;
-  setDemoMode: (enabled: boolean) => void;
   bootstrap: () => Promise<void>;
   hydrateWorkspace: (userId: string) => Promise<string>;
   signInWithEmail: (email: string, password: string) => Promise<{ error: string | null; route?: string }>;
+  signUpSalonOwner: (input: {
+    fullName: string;
+    salonName: string;
+    phone?: string;
+    email: string;
+    password: string;
+  }) => Promise<{ error: string | null; route?: string; needsEmailConfirmation?: boolean }>;
   signInStaffWithId: (
     loginId: string,
     password: string,
@@ -28,16 +33,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   ready: false,
   error: null,
-  demoMode: false,
 
   setSession: (session) => set({ session, error: null }),
-  setDemoMode: (demoMode) => {
-    if (demoMode) {
-      useAppStore.getState().setAdminFlags({ isPlatformAdmin: false, isCompanyAdmin: false });
-      useAppStore.getState().setActiveSalon(null, "salon_owner", { allowedFeatures: null, accessMode: "owner" });
-    }
-    set({ demoMode, ready: true, error: null });
-  },
 
   bootstrap: async () => {
     try {
@@ -107,8 +104,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return "/(app)/admin";
     }
 
-    const activeMembership =
+    let activeMembership =
       memberships.find((m) => m.salons?.status === "active") ?? memberships[0] ?? null;
+
+    if (!activeMembership?.salons) {
+      const pendingSalon = get().session?.user?.user_metadata?.pending_salon_name;
+      if (typeof pendingSalon === "string" && pendingSalon.trim().length >= 2) {
+        const { data: createdSalon, error: createErr } = await supabase.rpc("create_salon", {
+          salon_name: pendingSalon.trim(),
+        });
+        if (!createErr && createdSalon) {
+          void supabase.auth.updateUser({ data: { pending_salon_name: null } });
+          const refreshed = await supabase
+            .from("salon_users")
+            .select("salon_id, role, is_active, granted_features, salons(*)")
+            .eq("user_id", userId)
+            .eq("is_active", true);
+          const nextMemberships = (refreshed.data ?? []) as unknown as SalonMembership[];
+          activeMembership =
+            nextMemberships.find((m) => m.salons?.status === "active") ??
+            nextMemberships[0] ??
+            null;
+        }
+      }
+    }
 
     if (!activeMembership?.salons) {
       appStore.setActiveSalon(null, null, { allowedFeatures: null, accessMode: null });
@@ -146,7 +165,60 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ error: msg });
       return { error: msg };
     }
-    set({ session: data.session, demoMode: false, error: null });
+    set({ session: data.session, error: null });
+    const route = await get().hydrateWorkspace(data.session.user.id);
+    return { error: null, route };
+  },
+
+  signUpSalonOwner: async ({ fullName, salonName, phone = "", email, password }) => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = fullName.trim();
+    const cleanSalon = salonName.trim();
+    const cleanPhone = phone.trim();
+
+    if (cleanSalon.length < 2) return { error: "Enter a salon name" };
+    if (cleanName.length < 2) return { error: "Enter your full name" };
+    if (!cleanEmail || !password) return { error: "Enter email and password" };
+    if (password.length < 8) return { error: "Use at least 8 characters for password" };
+
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        data: {
+          full_name: cleanName,
+          phone: cleanPhone,
+          pending_salon_name: cleanSalon,
+        },
+      },
+    });
+    if (error) {
+      set({ error: error.message });
+      return { error: error.message };
+    }
+    if (!data.session) {
+      set({ error: null });
+      return { error: null, needsEmailConfirmation: true };
+    }
+
+    set({ session: data.session, error: null });
+    if (cleanPhone || cleanName) {
+      await supabase
+        .from("profiles")
+        .update({ full_name: cleanName, phone: cleanPhone })
+        .eq("id", data.session.user.id);
+    }
+
+    const { error: salonErr } = await supabase.rpc("create_salon", {
+      salon_name: cleanSalon,
+    });
+    if (salonErr) {
+      const msg = salonErr.message || "Account created, but could not create salon";
+      set({ error: msg });
+      return { error: msg };
+    }
+
+    void supabase.auth.updateUser({ data: { pending_salon_name: null } });
     const route = await get().hydrateWorkspace(data.session.user.id);
     return { error: null, route };
   },
@@ -174,7 +246,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ error: error?.message ?? "Invalid User ID or password" });
       return { error: "Invalid User ID or password" };
     }
-    set({ session: data.session, demoMode: false, error: null });
+    set({ session: data.session, error: null });
     const route = await get().hydrateWorkspace(data.session.user.id);
     return { error: null, route };
   },
@@ -187,7 +259,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } finally {
       useAppStore.getState().setAdminFlags({ isPlatformAdmin: false, isCompanyAdmin: false });
       useAppStore.getState().setActiveSalon(null, null, { allowedFeatures: null, accessMode: null });
-      set({ session: null, demoMode: false, error: null });
+      set({ session: null, error: null });
     }
   },
 }));

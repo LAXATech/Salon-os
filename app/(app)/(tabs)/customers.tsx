@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Href, router } from "expo-router";
-import { Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, Switch, Text, useWindowDimensions, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { customerSchema } from "@/lib/validation";
@@ -30,6 +30,8 @@ export default function CustomersScreen() {
   const addLocalCustomer = useLocalCatalogStore((s) => s.addCustomer);
   const updateLocalCustomer = useLocalCatalogStore((s) => s.updateCustomer);
   const p = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
   const qc = useQueryClient();
   const isLocal = !activeSalon;
   const currency = activeSalon?.currency ?? "INR";
@@ -241,10 +243,13 @@ export default function CustomersScreen() {
       rightSlot={
         <Pressable
           onPress={openNew}
-          style={{ backgroundColor: p.accentSoft }}
-          className="h-9 w-9 items-center justify-center rounded-lg active:opacity-80"
+          style={{
+            backgroundColor: isDesktop ? p.accentSoft : p.surface,
+            borderRadius: 999,
+          }}
+          className="h-9 w-9 items-center justify-center active:opacity-80"
         >
-          <Icon name="plus" size={16} color={p.accentText} />
+          <Icon name="plus" size={18} color={p.accent} />
         </Pressable>
       }
     >
@@ -257,39 +262,37 @@ export default function CustomersScreen() {
         />
 
         {/* Browse by service / auto-categories */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-2">
-            <Pressable
-              onPress={() => setSelectedCatId(null)}
-              style={{
-                backgroundColor: selectedCatId === null ? p.accent : p.surface,
-                borderColor: selectedCatId === null ? p.accent : p.border,
-              }}
-              className="rounded-lg border px-3 py-2 active:opacity-80"
-            >
-              <Text style={{ color: selectedCatId === null ? p.onAccent : p.ink }} className="text-xs font-medium">
-                All customers
-              </Text>
-            </Pressable>
-            {categories.map((cat) => {
-              const active = selectedCatId === cat.id;
-              return (
-                <Pressable
-                  key={cat.id}
-                  onPress={() => setSelectedCatId(active ? null : cat.id)}
-                  style={{
-                    backgroundColor: active ? p.accent : p.surface,
-                    borderColor: active ? p.accent : p.border,
-                  }}
-                  className="rounded-lg border px-3 py-2 active:opacity-80"
-                >
-                  <Text style={{ color: active ? p.onAccent : p.ink }} className="text-xs font-medium">
-                    {cat.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+          <Pressable
+            onPress={() => setSelectedCatId(null)}
+            style={{
+              backgroundColor: selectedCatId === null ? p.accent : p.surface,
+              borderColor: selectedCatId === null ? p.accent : p.border,
+            }}
+            className="rounded-full border px-3.5 py-2 active:opacity-80"
+          >
+            <Text style={{ color: selectedCatId === null ? p.onAccent : p.ink, fontWeight: "500" }} className="text-xs">
+              All customers
+            </Text>
+          </Pressable>
+          {categories.map((cat) => {
+            const active = selectedCatId === cat.id;
+            return (
+              <Pressable
+                key={cat.id}
+                onPress={() => setSelectedCatId(active ? null : cat.id)}
+                style={{
+                  backgroundColor: active ? p.accent : p.surface,
+                  borderColor: active ? p.accent : p.border,
+                }}
+                className="rounded-full border px-3.5 py-2 active:opacity-80"
+              >
+                <Text style={{ color: active ? p.onAccent : p.ink, fontWeight: "500" }} className="text-xs">
+                  {cat.name}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
 
         <View className="flex-row items-center justify-between px-1">
@@ -312,7 +315,7 @@ export default function CustomersScreen() {
             onAction={openNew}
           />
         ) : (
-          <View className="gap-2">
+          <View className={isDesktop ? "flex-row flex-wrap gap-3" : "gap-2"}>
             {filtered.map((c) => {
               const cats = getCustomerCats(c.id);
               const badgeCat = cats[0];
@@ -320,6 +323,7 @@ export default function CustomersScreen() {
                 <Pressable
                   key={c.id}
                   onPress={() => setDetailCustomer(c)}
+                  style={isDesktop ? { width: "48.8%" } : undefined}
                   className="active:opacity-80"
                 >
                   <Card className="p-4">

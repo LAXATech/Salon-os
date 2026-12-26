@@ -1,10 +1,20 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Href, router, Tabs } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import {
+  Animated,
+  Easing,
+  LayoutChangeEvent,
+  Platform,
+  Pressable,
+  Text,
+  useWindowDimensions,
+  View,
+  ViewStyle,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppStore } from "@/stores/app";
 import { useAuthStore } from "@/stores/auth";
-import { useDeviceLockStore } from "@/stores/deviceLock";
 import { useTheme } from "@/theme/useTheme";
 import { t } from "@/i18n/translations";
 import { isFeatureAllowed } from "@/lib/accessGrants";
@@ -18,6 +28,241 @@ interface MoreMenuItem {
   show: boolean;
 }
 
+interface FloatingTabConfig {
+  name: string;
+  label: string;
+  icon: IconName;
+  visible: boolean;
+  onPress?: () => void;
+}
+
+function FloatingTabBar({
+  state,
+  navigation,
+  tabs,
+  bottomInset,
+}: BottomTabBarProps & { tabs: FloatingTabConfig[]; bottomInset: number }) {
+  const p = useTheme();
+  const visibleTabs = tabs.filter((tab) => tab.visible);
+  const activeRouteName = state.routes[state.index]?.name;
+  const activeIdx = Math.max(
+    0,
+    visibleTabs.findIndex((tab) => tab.name === activeRouteName),
+  );
+
+  const [barWidth, setBarWidth] = useState(0);
+  const padX = 8;
+  const slotWidth = barWidth > 0 && visibleTabs.length > 0 ? (barWidth - padX * 2) / visibleTabs.length : 0;
+
+  const pillX = useRef(new Animated.Value(0)).current;
+  const pillStretch = useRef(new Animated.Value(0)).current;
+  const iconJump = useRef(visibleTabs.map(() => new Animated.Value(0))).current;
+  const hasMeasured = useRef(false);
+  const nativeDriver = Platform.OS !== "web";
+
+  useEffect(() => {
+    if (slotWidth <= 0) return;
+    const toValue = activeIdx * slotWidth;
+    if (!hasMeasured.current) {
+      hasMeasured.current = true;
+      pillX.setValue(toValue);
+      return;
+    }
+
+    const anims: Animated.CompositeAnimation[] = [
+      Animated.spring(pillX, {
+        toValue,
+        damping: 19,
+        stiffness: 220,
+        mass: 0.9,
+        useNativeDriver: nativeDriver,
+      }),
+      Animated.sequence([
+        Animated.timing(pillStretch, {
+          toValue: 1,
+          duration: 115,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: nativeDriver,
+        }),
+        Animated.spring(pillStretch, {
+          toValue: 0,
+          damping: 15,
+          stiffness: 240,
+          mass: 0.72,
+          useNativeDriver: nativeDriver,
+        }),
+      ]),
+    ];
+
+    const activeIconAnim = iconJump[activeIdx];
+    if (activeIconAnim) {
+      anims.push(
+        Animated.sequence([
+          Animated.timing(activeIconAnim, {
+            toValue: 1,
+            duration: 120,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: nativeDriver,
+          }),
+          Animated.spring(activeIconAnim, {
+            toValue: 0,
+            damping: 14,
+            stiffness: 260,
+            mass: 0.65,
+            useNativeDriver: nativeDriver,
+          }),
+        ]),
+      );
+    }
+
+    Animated.parallel(anims).start();
+  }, [activeIdx, slotWidth, pillX, pillStretch, iconJump, nativeDriver]);
+
+  const pillScaleX = pillStretch.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.14],
+  });
+  const pillScaleY = pillStretch.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.9],
+  });
+
+  const webNoOutline =
+    Platform.OS === "web" ? ({ outlineStyle: "none", outlineWidth: 0 } as unknown as ViewStyle) : null;
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: "absolute",
+        left: 14,
+        right: 14,
+        bottom: Math.max(bottomInset, 12),
+        alignItems: "center",
+      }}
+    >
+      <View
+        onLayout={(e: LayoutChangeEvent) => setBarWidth(e.nativeEvent.layout.width)}
+        style={{
+          width: "100%",
+          maxWidth: 520,
+          height: 70,
+          borderRadius: 35,
+          paddingHorizontal: padX,
+          flexDirection: "row",
+          alignItems: "center",
+          position: "relative",
+          backgroundColor: "rgba(255, 255, 255, 0.88)",
+          borderWidth: 1,
+          borderColor: "rgba(226, 232, 240, 0.95)",
+          shadowColor: p.ink,
+          shadowOffset: { width: 0, height: 12 },
+          shadowOpacity: 0.11,
+          shadowRadius: 26,
+          elevation: 10,
+          ...(Platform.OS === "web"
+            ? ({ backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)" } as object)
+            : {}),
+        }}
+      >
+        {/* Gliding liquid-glass active capsule */}
+        {slotWidth > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: padX + 4,
+              top: 7,
+              bottom: 7,
+              width: Math.max(40, slotWidth - 8),
+              borderRadius: 28,
+              backgroundColor: "rgba(0, 119, 204, 0.11)",
+              borderWidth: 1,
+              borderColor: "rgba(255, 255, 255, 0.85)",
+              shadowColor: p.accent,
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.12,
+              shadowRadius: 8,
+              transform: [{ translateX: pillX }, { scaleX: pillScaleX }, { scaleY: pillScaleY }],
+            }}
+          />
+        )}
+
+        {visibleTabs.map((tab, idx) => {
+          const focused = activeRouteName === tab.name;
+          const color = focused ? p.accent : p.muted;
+          const jumpY = iconJump[idx]?.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0, -3.5],
+          });
+          const jumpScale = iconJump[idx]?.interpolate({
+            inputRange: [0, 1],
+            outputRange: [1, 1.12],
+          });
+          return (
+            <Pressable
+              key={tab.name}
+              onPress={() => {
+                if (tab.onPress) {
+                  const j = iconJump[idx];
+                  if (j) {
+                    Animated.sequence([
+                      Animated.timing(j, { toValue: 1, duration: 100, useNativeDriver: nativeDriver }),
+                      Animated.spring(j, { toValue: 0, damping: 14, stiffness: 260, useNativeDriver: nativeDriver }),
+                    ]).start();
+                  }
+                  tab.onPress();
+                  return;
+                }
+                if (!focused) {
+                  navigation.navigate(tab.name);
+                }
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              style={[
+                {
+                  flex: 1,
+                  height: 56,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 28,
+                  paddingHorizontal: 2,
+                },
+                webNoOutline,
+              ]}
+              className="active:opacity-80"
+            >
+              <Animated.View
+                style={
+                  jumpY && jumpScale
+                    ? { transform: [{ translateY: jumpY }, { scale: jumpScale }] }
+                    : undefined
+                }
+              >
+                <Icon name={tab.icon} size={19} color={color} strokeWidth={focused ? 2.15 : 1.8} />
+              </Animated.View>
+              <Text
+                numberOfLines={1}
+                style={{
+                  color,
+                  fontSize: 11,
+                  lineHeight: 14,
+                  fontWeight: focused ? "600" : "500",
+                  marginTop: 2,
+                  textAlign: "center",
+                }}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 export default function TabsLayout() {
   const activeSalon = useAppStore((s) => s.activeSalon);
   const activeRole = useAppStore((s) => s.activeRole);
@@ -25,12 +270,10 @@ export default function TabsLayout() {
   const isPlatformAdmin = useAppStore((s) => s.isPlatformAdmin);
   const language = useAppStore((s) => s.language);
   const signOut = useAuthStore((s) => s.signOut);
-  const clearLock = useDeviceLockStore((s) => s.clearLock);
-  const lockNow = useDeviceLockStore((s) => s.lock);
-  const hasLockFor = useDeviceLockStore((s) => s.hasLockFor);
-  const userId = useAuthStore((s) => s.session?.user.id);
   const p = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
   const [moreOpen, setMoreOpen] = useState(false);
 
   const modules = activeSalon?.enabled_modules;
@@ -43,21 +286,13 @@ export default function TabsLayout() {
   const label = (key: "dashboard" | "billing" | "customers" | "staff" | "settings") =>
     t(language, key);
 
-  const tabLabel = (text: string) =>
-    function TabLabel({ color }: { focused: boolean; color: string }) {
-      return (
-        <View style={{ width: "100%", alignItems: "center", paddingHorizontal: 2 }}>
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-            style={{ color, fontSize: 12, fontWeight: "500", marginTop: 2, textAlign: "center" }}
-          >
-            {text}
-          </Text>
-        </View>
-      );
-    };
+  const tabConfigs: FloatingTabConfig[] = [
+    { name: "dashboard", label: "Home", icon: "home", visible: showHome },
+    { name: "billing", label: label("billing"), icon: "billing", visible: showBilling },
+    { name: "customers", label: label("customers"), icon: "customers", visible: showCustomers },
+    { name: "daybook", label: "Daybook", icon: "receipt", visible: showDaybook },
+    { name: "more", label: "More", icon: "more", visible: true, onPress: () => setMoreOpen(true) },
+  ];
 
   const allMoreItems: MoreMenuItem[] = [
     {
@@ -122,76 +357,25 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: p.accent,
-          tabBarInactiveTintColor: p.muted,
           tabBarHideOnKeyboard: true,
-          tabBarStyle: {
-            backgroundColor: p.surface,
-            borderTopColor: p.border,
-            borderTopWidth: 1,
-            height: 64 + insets.bottom,
-            paddingBottom: 8 + insets.bottom,
-            paddingTop: 8,
-          },
-          tabBarLabelStyle: { fontSize: 12, fontWeight: "500", marginTop: 2 },
         }}
+        tabBar={(props) =>
+          isDesktop ? null : (
+            <FloatingTabBar {...props} tabs={tabConfigs} bottomInset={insets.bottom} />
+          )
+        }
       >
-        <Tabs.Screen
-          name="dashboard"
-          options={{
-            title: "Home",
-            tabBarLabel: tabLabel("Home"),
-            href: showHome ? undefined : null,
-            tabBarIcon: ({ color }) => <Icon name="home" size={18} color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="billing"
-          options={{
-            title: label("billing"),
-            tabBarLabel: tabLabel(label("billing")),
-            href: showBilling ? undefined : null,
-            tabBarIcon: ({ color }) => <Icon name="billing" size={18} color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="customers"
-          options={{
-            title: label("customers"),
-            tabBarLabel: tabLabel(label("customers")),
-            href: showCustomers ? undefined : null,
-            tabBarIcon: ({ color }) => <Icon name="customers" size={18} color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="daybook"
-          options={{
-            title: "Daybook",
-            tabBarLabel: tabLabel("Daybook"),
-            href: showDaybook ? undefined : null,
-            tabBarIcon: ({ color }) => <Icon name="receipt" size={18} color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="more"
-          options={{
-            title: "More",
-            tabBarLabel: tabLabel("More"),
-            tabBarIcon: ({ color }) => <Icon name="more" size={18} color={color} />,
-          }}
-          listeners={{
-            tabPress: (e) => {
-              e.preventDefault();
-              setMoreOpen(true);
-            },
-          }}
-        />
+        <Tabs.Screen name="dashboard" options={{ href: showHome ? undefined : null }} />
+        <Tabs.Screen name="billing" options={{ href: showBilling ? undefined : null }} />
+        <Tabs.Screen name="customers" options={{ href: showCustomers ? undefined : null }} />
+        <Tabs.Screen name="daybook" options={{ href: showDaybook ? undefined : null }} />
+        <Tabs.Screen name="more" />
         <Tabs.Screen name="staff" options={{ href: null }} />
         <Tabs.Screen name="settings" options={{ href: null }} />
       </Tabs>
 
       <ModalSheet visible={moreOpen} title="Menu" onClose={() => setMoreOpen(false)}>
-        <View className="gap-1 pb-2">
+        <View className="gap-1.5 pb-2">
           {moreItems.map((item) => (
             <Pressable
               key={item.route}
@@ -201,16 +385,16 @@ export default function TabsLayout() {
               }}
               style={{
                 backgroundColor: p.surface,
-                borderBottomColor: p.border,
+                borderColor: p.border,
               }}
-              className="flex-row items-center justify-between border-b px-2 py-3 active:opacity-75"
+              className="flex-row items-center justify-between rounded-2xl border px-3 py-3 active:opacity-75"
             >
               <View className="flex-row items-center gap-3">
                 <View
-                  style={{ backgroundColor: p.surfaceAlt }}
-                  className="h-8 w-8 items-center justify-center rounded-lg"
+                  style={{ backgroundColor: p.accentSoft }}
+                  className="h-9 w-9 items-center justify-center rounded-xl"
                 >
-                  <Icon name={item.icon} size={16} color={p.secondary} />
+                  <Icon name={item.icon} size={17} color={p.accent} />
                 </View>
                 <Text style={{ color: p.ink }} className="text-sm font-medium">
                   {item.label}
@@ -220,43 +404,23 @@ export default function TabsLayout() {
             </Pressable>
           ))}
 
-          {hasLockFor(userId) && (
-            <Pressable
-              onPress={() => {
-                setMoreOpen(false);
-                lockNow();
-                router.replace("/lock");
-              }}
-              style={{ backgroundColor: p.surface, borderBottomColor: p.border }}
-              className="flex-row items-center justify-between border-b px-2 py-3 active:opacity-75"
-            >
-              <View className="flex-row items-center gap-3">
-                <View style={{ backgroundColor: p.accentSoft }} className="h-8 w-8 items-center justify-center rounded-lg">
-                  <Icon name="lock" size={16} color={p.accentText} />
-                </View>
-                <Text style={{ color: p.ink }} className="text-sm font-medium">
-                  Lock device
-                </Text>
-              </View>
-              <Icon name="chevronRight" size={16} color={p.muted} />
-            </Pressable>
-          )}
-
           <Pressable
             onPress={() => {
               setMoreOpen(false);
               void (async () => {
-                await clearLock();
                 await signOut();
                 router.replace("/login");
               })();
             }}
-            style={{ backgroundColor: p.surface }}
-            className="flex-row items-center justify-between px-2 py-3 active:opacity-75"
+            style={{ backgroundColor: p.dangerSoft }}
+            className="mt-1 flex-row items-center justify-between rounded-2xl px-3 py-3 active:opacity-75"
           >
             <View className="flex-row items-center gap-3">
-              <View style={{ backgroundColor: p.dangerSoft }} className="h-8 w-8 items-center justify-center rounded-lg">
-                <Icon name="logout" size={16} color={p.danger} />
+              <View
+                style={{ backgroundColor: p.surface }}
+                className="h-9 w-9 items-center justify-center rounded-xl"
+              >
+                <Icon name="logout" size={17} color={p.danger} />
               </View>
               <Text style={{ color: p.danger }} className="text-sm font-medium">
                 Switch user / Sign out

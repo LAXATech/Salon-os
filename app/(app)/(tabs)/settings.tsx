@@ -8,7 +8,6 @@ import { supabase } from "@/lib/supabase";
 import { salonSettingsSchema } from "@/lib/validation";
 import { useAuthStore } from "@/stores/auth";
 import { useAppStore } from "@/stores/app";
-import { useDeviceLockStore } from "@/stores/deviceLock";
 import { useTheme } from "@/theme/useTheme";
 import { tabularStyle } from "@/theme/tokens";
 import { CustomerFieldConfig, CustomerFieldMode, EnabledModulesConfig, Salon } from "@/types/database";
@@ -57,7 +56,6 @@ export default function SettingsScreen() {
     setActiveSalon,
     showToast,
   } = useAppStore();
-  const clearLock = useDeviceLockStore((s) => s.clearLock);
   const signOut = useAuthStore((s) => s.signOut);
   const p = useTheme();
 
@@ -391,10 +389,6 @@ export default function SettingsScreen() {
             value={language === "en" ? "English" : "தமிழ்"}
             onPress={() => void toggleLanguage()}
           />
-          <RowItem
-            label="Pattern / PIN lock"
-            onPress={() => router.push("/lock?mode=setup" as unknown as Href)}
-          />
         </Card>
 
         {!activeSalon && (
@@ -428,7 +422,6 @@ export default function SettingsScreen() {
             danger
             onPress={() => {
               void (async () => {
-                await clearLock();
                 await signOut();
                 router.replace("/login");
               })();
