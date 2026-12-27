@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
 import { tabularStyle } from "@/theme/tokens";
-import { formatCurrency, formatShortDate } from "@/lib/math";
+import { formatCurrency, formatShortDate, getIstDateKey } from "@/lib/math";
 import { DaybookEntry, StaffPayout } from "@/types/database";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { Card } from "@/components/ui/Card";
@@ -62,7 +62,7 @@ export default function DaybookScreen() {
 
   const totalCollected = daybook.reduce((acc, d) => acc + Number(d.total_collected || 0), 0);
   const totalPayouts = daybook.reduce((acc, d) => acc + Number(d.payout_total || 0), 0);
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getIstDateKey();
   const todayEntry = daybook.find((d) => d.day === todayStr);
 
   async function savePayout() {

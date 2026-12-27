@@ -2,12 +2,16 @@ import { z } from "zod";
 import { useLocalCatalogStore } from "@/stores/localCatalog";
 import { useLocalInventoryStore } from "@/stores/localInventory";
 
+const MAX_BACKUP_BYTES = 10_000_000;
+const nonNegativeNum = z.number().finite().nonnegative();
+const finiteNum = z.number().finite();
+
 const serviceCategorySchema = z.object({
   id: z.string(),
   salon_id: z.string(),
   name: z.string(),
-  sort_order: z.number(),
-}).passthrough();
+  sort_order: finiteNum,
+}).strip();
 
 const serviceSchema = z.object({
   id: z.string(),
@@ -15,13 +19,13 @@ const serviceSchema = z.object({
   category_id: z.string().nullable(),
   name: z.string(),
   description: z.string(),
-  price: z.number(),
-  tax_rate: z.number(),
-  duration_minutes: z.number(),
+  price: nonNegativeNum,
+  tax_rate: nonNegativeNum.max(100),
+  duration_minutes: nonNegativeNum,
   is_combo: z.boolean(),
   combo_service_ids: z.array(z.string()),
   is_active: z.boolean(),
-}).passthrough();
+}).strip();
 
 const customerCategorySchema = z.object({
   id: z.string(),
@@ -29,7 +33,7 @@ const customerCategorySchema = z.object({
   slug: z.string(),
   name: z.string(),
   is_system: z.boolean(),
-}).passthrough();
+}).strip();
 
 const customerSchema = z.object({
   id: z.string(),
@@ -43,11 +47,11 @@ const customerSchema = z.object({
   marketing_consent: z.boolean(),
   opted_out: z.boolean(),
   last_visit_at: z.string().nullable(),
-  total_visits: z.number(),
-  total_spent: z.number(),
+  total_visits: nonNegativeNum,
+  total_spent: nonNegativeNum,
   created_at: z.string(),
   categories: z.array(customerCategorySchema).optional(),
-}).passthrough();
+}).strip();
 
 const localBillSchema = z.object({
   id: z.string(),
@@ -55,15 +59,15 @@ const localBillSchema = z.object({
   customer_id: z.string().nullable(),
   customer_name: z.string(),
   invoice_number: z.string(),
-  subtotal: z.number(),
+  subtotal: nonNegativeNum,
   discount_type: z.enum(["fixed", "percent"]),
-  discount_value: z.number(),
-  discount_amount: z.number(),
-  tax_amount: z.number(),
-  total_amount: z.number(),
-  paid_amount: z.number(),
-  due_amount: z.number(),
-  refunded_amount: z.number(),
+  discount_value: nonNegativeNum,
+  discount_amount: nonNegativeNum,
+  tax_amount: nonNegativeNum,
+  total_amount: nonNegativeNum,
+  paid_amount: nonNegativeNum,
+  due_amount: nonNegativeNum,
+  refunded_amount: nonNegativeNum,
   payment_status: z.enum(["paid", "partial", "due", "refunded", "partially_refunded"]),
   status: z.enum(["completed", "void"]),
   notes: z.string(),
@@ -73,18 +77,18 @@ const localBillSchema = z.object({
     product_id: z.string().nullable(),
     item_type: z.enum(["service", "combo", "product"]),
     item_name: z.string(),
-    quantity: z.number(),
-    unit_price: z.number(),
-    unit_cost: z.number(),
-    tax_rate: z.number(),
+    quantity: nonNegativeNum,
+    unit_price: nonNegativeNum,
+    unit_cost: nonNegativeNum,
+    tax_rate: nonNegativeNum.max(100),
   })),
   payments: z.array(z.object({
     method: z.string(),
-    amount: z.number(),
+    amount: nonNegativeNum,
     reference_no: z.string().optional(),
     is_advance: z.boolean().optional(),
   })),
-}).passthrough();
+}).strip();
 
 const productCategorySchema = z.object({
   id: z.string(),
@@ -92,7 +96,7 @@ const productCategorySchema = z.object({
   name: z.string(),
   color: z.string(),
   created_at: z.string(),
-}).passthrough();
+}).strip();
 
 const productSchema = z.object({
   id: z.string(),
@@ -103,16 +107,16 @@ const productSchema = z.object({
   sku: z.string(),
   barcode: z.string(),
   unit: z.string(),
-  cost_price: z.number(),
-  sale_price: z.number(),
-  tax_rate: z.number(),
-  stock_on_hand: z.number(),
-  reorder_level: z.number(),
+  cost_price: nonNegativeNum,
+  sale_price: nonNegativeNum,
+  tax_rate: nonNegativeNum.max(100),
+  stock_on_hand: nonNegativeNum,
+  reorder_level: nonNegativeNum,
   image_url: z.string(),
   is_active: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
-}).passthrough();
+}).strip();
 
 const supplierSchema = z.object({
   id: z.string(),
@@ -126,23 +130,23 @@ const supplierSchema = z.object({
   is_active: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
-}).passthrough();
+}).strip();
 
 const purchaseSchema = z.object({
   id: z.string(),
   salon_id: z.string(),
   supplier_id: z.string().nullable(),
   invoice_number: z.string(),
-  subtotal: z.number(),
-  tax_amount: z.number(),
-  total_amount: z.number(),
-  amount_paid: z.number(),
-  returned_amount: z.number(),
+  subtotal: nonNegativeNum,
+  tax_amount: nonNegativeNum,
+  total_amount: nonNegativeNum,
+  amount_paid: nonNegativeNum,
+  returned_amount: nonNegativeNum,
   payment_status: z.enum(["paid", "partial", "due"]),
   notes: z.string(),
   created_by: z.string(),
   created_at: z.string(),
-}).passthrough();
+}).strip();
 
 const purchaseItemSchema = z.object({
   id: z.string(),
@@ -150,35 +154,35 @@ const purchaseItemSchema = z.object({
   salon_id: z.string(),
   product_id: z.string(),
   product_name: z.string(),
-  quantity: z.number(),
-  returned_quantity: z.number(),
-  unit_cost: z.number(),
-  tax_rate: z.number(),
-  line_total: z.number(),
+  quantity: nonNegativeNum,
+  returned_quantity: nonNegativeNum,
+  unit_cost: nonNegativeNum,
+  tax_rate: nonNegativeNum.max(100),
+  line_total: nonNegativeNum,
   created_at: z.string(),
-}).passthrough();
+}).strip();
 
 const purchaseReturnSchema = z.object({
   id: z.string(),
   purchase_id: z.string(),
-  amount: z.number(),
+  amount: nonNegativeNum,
   reason: z.string(),
   created_at: z.string(),
-}).passthrough();
+}).strip();
 
 const stockMovementSchema = z.object({
   id: z.string(),
   salon_id: z.string(),
   product_id: z.string(),
   movement_type: z.enum(["purchase", "purchase_return", "adjustment", "sale", "sale_return"]),
-  quantity_change: z.number(),
-  unit_cost: z.number(),
+  quantity_change: finiteNum,
+  unit_cost: nonNegativeNum,
   reference_type: z.string(),
   reference_id: z.string().nullable(),
   reason: z.string(),
   created_by: z.string().nullable(),
   created_at: z.string(),
-}).passthrough();
+}).strip();
 
 const localBackupSchema = z.object({
   format: z.literal("premium-salon-os-local-backup"),
@@ -235,6 +239,9 @@ export async function createLocalBackup(): Promise<string> {
 }
 
 function parseLocalBackup(contents: string) {
+  if (contents.length > MAX_BACKUP_BYTES) {
+    throw new Error("The selected backup file exceeds the 10 MB safety limit.");
+  }
   let decoded: unknown;
   try {
     decoded = JSON.parse(contents);

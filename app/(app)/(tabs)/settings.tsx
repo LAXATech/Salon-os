@@ -19,6 +19,7 @@ import { AvatarBadge } from "@/components/ui/AvatarBadge";
 import { Icon } from "@/components/ui/Icon";
 import { ModalSheet } from "@/components/ui/ModalSheet";
 import { createLocalBackup, restoreLocalBackup, validateLocalBackup } from "@/lib/localBackup";
+import { getIstDateKey } from "@/lib/math";
 
 const DEFAULT_FIELD_CONFIG: CustomerFieldConfig = {
   date_of_birth: "off",
@@ -241,7 +242,7 @@ export default function SettingsScreen() {
   async function exportLocalBackup() {
     try {
       const contents = await createLocalBackup();
-      const filename = `salon-local-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `salon-local-backup-${getIstDateKey()}.json`;
       if (Platform.OS === "web") {
         const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
         const link = document.createElement("a");

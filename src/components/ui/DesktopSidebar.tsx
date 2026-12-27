@@ -151,8 +151,6 @@ export function DesktopSidebar() {
     const webTransition =
       Platform.OS === "web"
         ? ({
-            outlineStyle: "none",
-            outlineWidth: 0,
             transitionProperty: "background-color, border-color, transform",
             transitionDuration: "180ms",
             transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
@@ -162,6 +160,9 @@ export function DesktopSidebar() {
       <Pressable
         key={item.route}
         onPress={() => router.push(item.route as unknown as Href)}
+        accessibilityRole="button"
+        accessibilityLabel={item.label}
+        accessibilityState={{ selected: active }}
         style={[
           {
             backgroundColor: active ? p.accentSoft : "transparent",
@@ -245,6 +246,8 @@ export function DesktopSidebar() {
               router.replace("/login");
             })();
           }}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
           className="h-9 flex-row items-center gap-2.5 rounded-lg px-2.5 active:opacity-75"
         >
           <View className="w-5 items-center justify-center">

@@ -22,6 +22,7 @@ export function ModalSheet({ visible, title, onClose, children }: PropsWithChild
         className="flex-1 justify-end sm:items-center sm:justify-center sm:p-6"
       >
         <View
+          accessibilityViewIsModal
           style={{
             backgroundColor: p.bg,
             borderColor: p.border,

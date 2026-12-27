@@ -104,7 +104,11 @@ export function extractAccessCode(input: string): string {
 
   const queryMatch = trimmed.match(/[?&]code=([^&#]+)/i);
   if (queryMatch?.[1]) {
-    return decodeURIComponent(queryMatch[1]).trim().toUpperCase();
+    try {
+      return decodeURIComponent(queryMatch[1]).trim().toUpperCase();
+    } catch {
+      return queryMatch[1].trim().toUpperCase();
+    }
   }
 
   if (trimmed.includes("/")) {

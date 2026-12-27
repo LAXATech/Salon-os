@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, LayoutChangeEvent, Platform, Pressable, Text, View, ViewStyle } from "react-native";
+import { AccessibilityInfo, Animated, Easing, LayoutChangeEvent, Platform, Pressable, Text, View } from "react-native";
 import { useTheme } from "@/theme/useTheme";
 
 export interface LiquidTabOption<T extends string> {
@@ -30,14 +30,24 @@ export function LiquidTabs<T extends string>({
   const translateX = useRef(new Animated.Value(0)).current;
   const stretch = useRef(new Animated.Value(0)).current;
   const hasMeasured = useRef(false);
+  const reduceMotionRef = useRef(false);
   const nativeDriver = Platform.OS !== "web";
+
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((val) => {
+        reduceMotionRef.current = val;
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (tabWidth <= 0) return;
     const toValue = activeIdx * tabWidth;
-    if (!hasMeasured.current) {
+    if (!hasMeasured.current || reduceMotionRef.current) {
       hasMeasured.current = true;
       translateX.setValue(toValue);
+      stretch.setValue(0);
       return;
     }
 
@@ -76,13 +86,11 @@ export function LiquidTabs<T extends string>({
     outputRange: [1, 0.94],
   });
 
-  const webNoOutline =
-    Platform.OS === "web" ? ({ outlineStyle: "none", outlineWidth: 0 } as unknown as ViewStyle) : null;
-
   const height = size === "sm" ? 38 : 42;
 
   return (
     <View
+      accessibilityRole="tablist"
       onLayout={(e: LayoutChangeEvent) => setContainerWidth(e.nativeEvent.layout.width)}
       style={{
         height,
@@ -126,7 +134,10 @@ export function LiquidTabs<T extends string>({
           <Pressable
             key={opt.id}
             onPress={() => onChange(opt.id)}
-            style={[{ flex: 1, height: "100%", alignItems: "center", justifyContent: "center" }, webNoOutline]}
+            accessibilityRole="tab"
+            accessibilityLabel={opt.label}
+            accessibilityState={{ selected: active }}
+            style={{ flex: 1, height: "100%", alignItems: "center", justifyContent: "center" }}
             className="active:opacity-75"
           >
             <Text

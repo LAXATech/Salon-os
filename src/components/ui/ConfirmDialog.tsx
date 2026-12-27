@@ -31,11 +31,14 @@ export function ConfirmDialog({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <Pressable
         onPress={onCancel}
+        accessibilityRole="button"
+        accessibilityLabel="Dismiss dialog"
         style={{ backgroundColor: p.overlay }}
         className="flex-1 items-center justify-center px-4"
       >
         <Pressable
           onPress={(e) => e.stopPropagation()}
+          accessibilityViewIsModal
           style={{
             backgroundColor: p.surface,
             borderColor: p.border,

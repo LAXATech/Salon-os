@@ -7,7 +7,7 @@ import { useAppStore } from "@/stores/app";
 import { useLocalCatalogStore } from "@/stores/localCatalog";
 import { useTheme } from "@/theme/useTheme";
 import { seriesPalette, tabularStyle } from "@/theme/tokens";
-import { formatCurrency, formatShortDate } from "@/lib/math";
+import { addDaysToDateKey, formatCurrency, formatShortDate, getIstDateKey, getIstMonthStartKey } from "@/lib/math";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { StatCard } from "@/components/ui/StatCard";
 import { Card } from "@/components/ui/Card";
@@ -59,15 +59,12 @@ const EMPTY_DASHBOARD: DashboardPayload = {
 
 function getDateRange(preset: DatePreset): { start: string; end: string } {
   const now = new Date();
-  const end = now.toISOString().slice(0, 10);
+  const end = getIstDateKey(now);
   if (preset === "today") return { start: end, end };
   if (preset === "7d") {
-    const d = new Date(now);
-    d.setDate(d.getDate() - 6);
-    return { start: d.toISOString().slice(0, 10), end };
+    return { start: addDaysToDateKey(end, -6), end };
   }
-  const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-  return { start, end };
+  return { start: getIstMonthStartKey(now), end };
 }
 
 export default function DashboardScreen() {
@@ -100,7 +97,7 @@ export default function DashboardScreen() {
   });
 
   const localDashboard = useMemo<DashboardPayload>(() => {
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = getIstDateKey();
     const monthPrefix = todayKey.slice(0, 7);
     let today_sales = 0;
     let month_sales = 0;
@@ -112,13 +109,11 @@ export default function DashboardScreen() {
     const dayTotals = new Map<string, { sales: number; bills: number }>();
 
     for (let i = 6; i >= 0; i -= 1) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      dayTotals.set(d.toISOString().slice(0, 10), { sales: 0, bills: 0 });
+      dayTotals.set(addDaysToDateKey(todayKey, -i), { sales: 0, bills: 0 });
     }
 
     for (const bill of localBills) {
-      const day = bill.created_at.slice(0, 10);
+      const day = getIstDateKey(new Date(bill.created_at)) || bill.created_at.slice(0, 10);
       const total = Number(bill.total_amount || 0);
       if (day === todayKey) {
         today_sales += total;

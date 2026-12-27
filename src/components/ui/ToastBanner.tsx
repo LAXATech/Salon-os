@@ -21,6 +21,9 @@ export function ToastBanner() {
     >
       <Pressable
         onPress={clearToast}
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        accessibilityLabel={`${toast.type}: ${toast.text}. Tap to dismiss`}
         style={{
           backgroundColor: p.surface,
           borderColor: p.border,

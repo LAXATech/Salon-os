@@ -72,6 +72,7 @@ export default function InvoiceDetailScreen() {
     if (Platform.OS === "web") {
       const win = window.open("", "_blank");
       if (win) {
+        win.opener = null;
         win.document.write(html);
         win.document.close();
         win.print();

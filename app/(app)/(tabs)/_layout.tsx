@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Href, router, Tabs } from "expo-router";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
   LayoutChangeEvent,
@@ -10,7 +11,6 @@ import {
   Text,
   useWindowDimensions,
   View,
-  ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppStore } from "@/stores/app";
@@ -41,7 +41,8 @@ function FloatingTabBar({
   navigation,
   tabs,
   bottomInset,
-}: BottomTabBarProps & { tabs: FloatingTabConfig[]; bottomInset: number }) {
+  moreOpen,
+}: BottomTabBarProps & { tabs: FloatingTabConfig[]; bottomInset: number; moreOpen: boolean }) {
   const p = useTheme();
   const visibleTabs = tabs.filter((tab) => tab.visible);
   const activeRouteName = state.routes[state.index]?.name;
@@ -58,14 +59,24 @@ function FloatingTabBar({
   const pillStretch = useRef(new Animated.Value(0)).current;
   const iconJump = useRef(visibleTabs.map(() => new Animated.Value(0))).current;
   const hasMeasured = useRef(false);
+  const reduceMotionRef = useRef(false);
   const nativeDriver = Platform.OS !== "web";
+
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((val) => {
+        reduceMotionRef.current = val;
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (slotWidth <= 0) return;
     const toValue = activeIdx * slotWidth;
-    if (!hasMeasured.current) {
+    if (!hasMeasured.current || reduceMotionRef.current) {
       hasMeasured.current = true;
       pillX.setValue(toValue);
+      pillStretch.setValue(0);
       return;
     }
 
@@ -127,9 +138,6 @@ function FloatingTabBar({
     outputRange: [1, 0.9],
   });
 
-  const webNoOutline =
-    Platform.OS === "web" ? ({ outlineStyle: "none", outlineWidth: 0 } as unknown as ViewStyle) : null;
-
   return (
     <View
       pointerEvents="box-none"
@@ -142,6 +150,7 @@ function FloatingTabBar({
       }}
     >
       <View
+        accessibilityRole="tablist"
         onLayout={(e: LayoutChangeEvent) => setBarWidth(e.nativeEvent.layout.width)}
         style={{
           width: "100%",
@@ -205,7 +214,7 @@ function FloatingTabBar({
               onPress={() => {
                 if (tab.onPress) {
                   const j = iconJump[idx];
-                  if (j) {
+                  if (j && !reduceMotionRef.current) {
                     Animated.sequence([
                       Animated.timing(j, { toValue: 1, duration: 100, useNativeDriver: nativeDriver }),
                       Animated.spring(j, { toValue: 0, damping: 14, stiffness: 260, useNativeDriver: nativeDriver }),
@@ -218,19 +227,17 @@ function FloatingTabBar({
                   navigation.navigate(tab.name);
                 }
               }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
-              style={[
-                {
-                  flex: 1,
-                  height: 56,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: 28,
-                  paddingHorizontal: 2,
-                },
-                webNoOutline,
-              ]}
+              accessibilityRole={tab.onPress ? "button" : "tab"}
+              accessibilityLabel={tab.onPress ? "More options" : tab.label}
+              accessibilityState={tab.onPress ? { expanded: moreOpen } : { selected: focused }}
+              style={{
+                flex: 1,
+                height: 56,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 28,
+                paddingHorizontal: 2,
+              }}
               className="active:opacity-80"
             >
               <Animated.View
@@ -361,7 +368,7 @@ export default function TabsLayout() {
         }}
         tabBar={(props) =>
           isDesktop ? null : (
-            <FloatingTabBar {...props} tabs={tabConfigs} bottomInset={insets.bottom} />
+            <FloatingTabBar {...props} tabs={tabConfigs} bottomInset={insets.bottom} moreOpen={moreOpen} />
           )
         }
       >
@@ -383,6 +390,8 @@ export default function TabsLayout() {
                 setMoreOpen(false);
                 router.push(item.route as unknown as Href);
               }}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
               style={{
                 backgroundColor: p.surface,
                 borderColor: p.border,
@@ -412,6 +421,8 @@ export default function TabsLayout() {
                 router.replace("/login");
               })();
             }}
+            accessibilityRole="button"
+            accessibilityLabel="Switch user or sign out"
             style={{ backgroundColor: p.dangerSoft }}
             className="mt-1 flex-row items-center justify-between rounded-2xl px-3 py-3 active:opacity-75"
           >

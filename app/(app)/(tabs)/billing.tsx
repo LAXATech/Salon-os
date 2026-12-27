@@ -10,7 +10,7 @@ import { useLocalCatalogStore } from "@/stores/localCatalog";
 import { useLocalInventoryStore } from "@/stores/localInventory";
 import { useTheme } from "@/theme/useTheme";
 import { tabularStyle } from "@/theme/tokens";
-import { calculateBillTotals, formatCurrency } from "@/lib/math";
+import { calculateBillTotals, formatCurrency, sanitizeDiscountInput } from "@/lib/math";
 import { buildWhatsAppBillText } from "@/lib/invoiceHtml";
 import { Bill, Customer, Product, Service, ServiceCategory } from "@/types/database";
 import { getStockStatus } from "@/lib/inventory";
@@ -52,15 +52,6 @@ const PAY_METHODS: Array<{ key: PayMethod; title: string; subtitle: string }> = 
   { key: "advance", title: "Advance", subtitle: "Prepaid balance" },
 ];
 
-function sanitizeDiscountInput(raw: string): string {
-  const cleaned = raw.replace(/[^0-9.]/g, "");
-  const dotIdx = cleaned.indexOf(".");
-  if (dotIdx === -1) return cleaned;
-  const intPart = cleaned.slice(0, dotIdx);
-  const decPart = cleaned.slice(dotIdx + 1).replace(/\./g, "").slice(0, 2);
-  return `${intPart}.${decPart}`;
-}
-
 export default function BillingScreen() {
   const activeSalon = useAppStore((s) => s.activeSalon);
   const inspectReadOnly = useAppStore((s) => s.inspectReadOnly);
@@ -74,7 +65,6 @@ export default function BillingScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
-  const isTablet = width >= 768;
   const qc = useQueryClient();
   const isLocal = !activeSalon;
   const currency = activeSalon?.currency ?? "INR";

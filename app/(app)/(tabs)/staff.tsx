@@ -7,7 +7,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
 import { tabularStyle } from "@/theme/tokens";
-import { formatCurrency, haversineMeters } from "@/lib/math";
+import { formatCurrency, getIstDateKey, haversineMeters } from "@/lib/math";
 import { AttendanceRecord, LeaveRequest, SalonRole, StaffProfile } from "@/types/database";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { Card } from "@/components/ui/Card";
@@ -69,8 +69,8 @@ export default function StaffScreen() {
   const [savingStaff, setSavingStaff] = useState(false);
 
   const [leaveOpen, setLeaveOpen] = useState(false);
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
-  const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(() => getIstDateKey());
+  const [endDate, setEndDate] = useState(() => getIstDateKey());
   const [leaveReason, setLeaveReason] = useState("");
 
   const { data: attendanceList = [] } = useQuery({
@@ -211,7 +211,7 @@ export default function StaffScreen() {
     await qc.invalidateQueries({ queryKey: ["leave_requests", activeSalon?.id] });
   }
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getIstDateKey();
   const myToday = attendanceList.find((a) => a.user_id === session?.user.id && a.attendance_date === todayStr);
   const pendingLeaves = leaveRequests.filter((l) => l.status === "pending");
 

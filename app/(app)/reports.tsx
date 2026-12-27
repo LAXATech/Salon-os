@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/stores/app";
 import { useTheme } from "@/theme/useTheme";
 import { paymentMethodColors, pickSeriesColor, tabularStyle } from "@/theme/tokens";
-import { formatCurrency } from "@/lib/math";
+import { formatCurrency, getIstDateKey, getIstMonthStartKey, getIstYearStartKey } from "@/lib/math";
 import { csvCell, escapeHtml } from "@/lib/sanitize";
 import { ScreenShell } from "@/components/ui/ScreenShell";
 import { Card } from "@/components/ui/Card";
@@ -44,13 +44,13 @@ export default function ReportsScreen() {
   const [tab, setTab] = useState<(typeof TABS)[number]>("overview");
 
   const now = new Date();
-  const endDate = now.toISOString().slice(0, 10);
+  const endDate = getIstDateKey(now);
   const startDate =
     range === "today"
       ? endDate
       : range === "month"
-        ? new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10)
-        : new Date(now.getFullYear(), 0, 1).toISOString().slice(0, 10);
+        ? getIstMonthStartKey(now)
+        : getIstYearStartKey(now);
 
   const { data, isLoading } = useQuery({
     queryKey: ["sales_report", activeSalon?.id, startDate, endDate],
@@ -93,6 +93,7 @@ export default function ReportsScreen() {
       a.href = url;
       a.download = `${activeSalon.name}-report-${startDate}.csv`;
       a.click();
+      URL.revokeObjectURL(url);
       return;
     }
 
@@ -134,6 +135,7 @@ export default function ReportsScreen() {
     if (Platform.OS === "web") {
       const win = window.open("", "_blank");
       if (win) {
+        win.opener = null;
         win.document.write(html);
         win.document.close();
         win.print();
@@ -165,6 +167,9 @@ export default function ReportsScreen() {
               <Pressable
                 key={r}
                 onPress={() => setRange(r)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: range === r }}
+                accessibilityLabel={r === "today" ? "Today range" : r === "month" ? "Month range" : "Year range"}
                 style={{
                   backgroundColor: range === r ? p.accentSoft : p.surface,
                   borderColor: range === r ? p.accent : p.border,
@@ -190,6 +195,9 @@ export default function ReportsScreen() {
               <Pressable
                 key={tItem}
                 onPress={() => setTab(tItem)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === tItem }}
+                accessibilityLabel={`${tItem} breakdown`}
                 style={{
                   backgroundColor: tab === tItem ? p.accent : p.surface,
                   borderColor: tab === tItem ? p.accent : p.border,

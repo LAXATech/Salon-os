@@ -148,7 +148,7 @@ function renderSocialLinksHtml(salon: Salon): string {
   const anchors = links
     .map(
       (l) =>
-        `<a href="${escapeHtml(l.url)}" style="color:${lightPalette.accent};text-decoration:none;margin:0 8px;">${l.label}</a>`,
+        `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" style="color:${lightPalette.accent};text-decoration:none;margin:0 8px;">${l.label}</a>`,
     )
     .join("·");
   return `<p style="text-align:center;font-size:11px;color:${lightPalette.muted};margin-top:6px;">Follow us: ${anchors}</p>`;

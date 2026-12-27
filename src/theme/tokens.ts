@@ -140,7 +140,7 @@ export const lightPalette: ThemePalette = {
   border: "#E2E8F0",
   ink: "#0F172A",
   secondary: "#475569",
-  muted: "#64748B",
+  muted: "#526071",
   accent: "#0077CC",
   accentSoft: "#E8F3FE",
   accentText: "#035388",

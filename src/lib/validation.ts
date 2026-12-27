@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const credentialsSchema = z.object({
-  email: z.email("Enter a valid email address").trim().toLowerCase(),
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address")),
   password: z.string().min(8, "Use at least 8 characters"),
 });
 
@@ -61,7 +61,7 @@ export const salonSettingsSchema = z.object({
 });
 
 export const staffInviteSchema = z.object({
-  email: z.email("Enter staff member's registered email").trim().toLowerCase(),
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter staff member's registered email")),
   role: z.enum(["salon_owner", "salon_manager", "salon_staff"]),
   designation: z.string().trim().min(2, "Enter designation").max(80),
   monthly_salary: z.coerce.number().min(0).default(0),

@@ -8,6 +8,7 @@ import type { AppFeatureKey, Salon, SalonMembership, SalonRole } from "@/types/d
 type AuthState = {
   session: Session | null;
   ready: boolean;
+  workspaceReady: boolean;
   error: string | null;
   setSession: (session: Session | null) => void;
   bootstrap: () => Promise<void>;
@@ -29,9 +30,16 @@ type AuthState = {
 
 let authListenerRegistered = false;
 
+function clearWorkspaceState() {
+  const appStore = useAppStore.getState();
+  appStore.setAdminFlags({ isPlatformAdmin: false, isCompanyAdmin: false });
+  appStore.setActiveSalon(null, null, { allowedFeatures: null, accessMode: null });
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   ready: false,
+  workspaceReady: false,
   error: null,
 
   setSession: (session) => set({ session, error: null }),
@@ -40,24 +48,39 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const { data, error } = await supabase.auth.getSession();
       if (error) {
-        set({ session: null, ready: true, error: error.message });
+        clearWorkspaceState();
+        set({ session: null, ready: true, workspaceReady: true, error: error.message });
+      } else if (data.session?.user?.id) {
+        set({ session: data.session, ready: false, workspaceReady: false, error: null });
+        await get().hydrateWorkspace(data.session.user.id);
+        set({ ready: true });
       } else {
-        set({ session: data.session ?? null, ready: true, error: null });
-        if (data.session?.user?.id) {
-          void get().hydrateWorkspace(data.session.user.id);
-        }
+        set({ session: null, ready: true, workspaceReady: true, error: null });
       }
 
       if (!authListenerRegistered) {
         authListenerRegistered = true;
         supabase.auth.onAuthStateChange((_event, nextSession) => {
-          set({ session: nextSession ?? null, ready: true, error: null });
+          if (!nextSession) {
+            clearWorkspaceState();
+            set({ session: null, ready: true, workspaceReady: true, error: null });
+            return;
+          }
+          const prevUserId = get().session?.user?.id;
+          set({
+            session: nextSession,
+            ready: true,
+            workspaceReady: prevUserId === nextSession.user.id ? get().workspaceReady : false,
+            error: null,
+          });
         });
       }
     } catch (err) {
+      clearWorkspaceState();
       set({
         session: null,
         ready: true,
+        workspaceReady: true,
         error: err instanceof Error ? err.message : "Failed to initialize auth",
       });
     }
@@ -97,6 +120,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     if (isPlatformAdmin) {
+      set({ workspaceReady: true });
       const current = appStore.activeSalon;
       if (current && appStore.accessMode === "inspect") {
         return "/(app)/(tabs)/dashboard";
@@ -131,6 +155,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     if (!activeMembership?.salons) {
       appStore.setActiveSalon(null, null, { allowedFeatures: null, accessMode: null });
+      set({ workspaceReady: true });
       return "/(app)/(tabs)/billing";
     }
 
@@ -146,6 +171,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       allowedFeatures: features,
       accessMode: isOwner ? "owner" : "employee",
     });
+    set({ workspaceReady: true });
 
     if (isOwner) return "/(app)/(tabs)/dashboard";
     return getFirstAllowedRoute(features);
@@ -257,9 +283,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch {
       // Ignore network/403 errors during local sign-out
     } finally {
-      useAppStore.getState().setAdminFlags({ isPlatformAdmin: false, isCompanyAdmin: false });
-      useAppStore.getState().setActiveSalon(null, null, { allowedFeatures: null, accessMode: null });
-      set({ session: null, error: null });
+      clearWorkspaceState();
+      set({ session: null, workspaceReady: true, error: null });
     }
   },
 }));

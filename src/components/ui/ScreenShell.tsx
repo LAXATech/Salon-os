@@ -1,5 +1,5 @@
 import { PropsWithChildren, useEffect, useRef } from "react";
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,23 +38,42 @@ export function ScreenShell({
   const nativeDriver = Platform.OS !== "web";
 
   useEffect(() => {
-    enterOpacity.setValue(0);
-    enterY.setValue(8);
-    Animated.parallel([
-      Animated.timing(enterOpacity, {
-        toValue: 1,
-        duration: 210,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: nativeDriver,
-      }),
-      Animated.spring(enterY, {
-        toValue: 0,
-        damping: 22,
-        stiffness: 220,
-        mass: 0.85,
-        useNativeDriver: nativeDriver,
-      }),
-    ]).start();
+    let cancelled = false;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduce) => {
+        if (cancelled) return;
+        if (reduce) {
+          enterOpacity.setValue(1);
+          enterY.setValue(0);
+          return;
+        }
+        enterOpacity.setValue(0);
+        enterY.setValue(8);
+        Animated.parallel([
+          Animated.timing(enterOpacity, {
+            toValue: 1,
+            duration: 210,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: nativeDriver,
+          }),
+          Animated.spring(enterY, {
+            toValue: 0,
+            damping: 22,
+            stiffness: 220,
+            mass: 0.85,
+            useNativeDriver: nativeDriver,
+          }),
+        ]).start();
+      })
+      .catch(() => {
+        if (!cancelled) {
+          enterOpacity.setValue(1);
+          enterY.setValue(0);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [title, enterOpacity, enterY, nativeDriver]);
 
   const content = (
@@ -134,7 +153,7 @@ export function ScreenShell({
               </Text>
               {!!(subtitle !== undefined ? subtitle : activeSalon?.name) && (
                 <Text
-                  style={{ color: isDesktop ? p.muted : p.accentSoft }}
+                  style={{ color: isDesktop ? p.muted : p.onAccent }}
                   className="text-xs"
                   numberOfLines={1}
                 >
